@@ -21,13 +21,28 @@ const handler = async function (req, res) {
       httpError(ResponseCodes['404_NOT_FOUND'], 'Session not found')
     }
 
-    const [messages, events, recording] = await Promise.all([
+    const [messages, events, recording, demoRows] = await Promise.all([
       Models.AgentMessage.find({ sessionId }).sort({ _id: 1 }).lean(),
       Models.AgentSessionEvent.find({ sessionId }).sort({ timestamp: 1 }).lean(),
       Models.Session.exists({ type: 'agent', agentSessionId: sessionId }),
+      Models.Session.find({
+        agentSessionId: session._id,
+        workspaceId,
+        type: { $ne: 'agent' },
+      }).sort({ startTimestamp: 1 }).select('_id storyId startTimestamp').lean(),
     ])
 
-    sendJson(res, { session, messages, events, hasRecording: !!recording })
+    sendJson(res, {
+      session,
+      messages,
+      events,
+      hasRecording: !!recording,
+      demoRecordings: demoRows.map((row) => ({
+        storySessionId: row._id,
+        storyId: row.storyId,
+        startTimestamp: row.startTimestamp,
+      })),
+    })
   } catch (error) {
     sendError(res, error)
   }

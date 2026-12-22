@@ -4,6 +4,9 @@ import { sendJson, sendError } from '../helpers/agent/http.js'
 
 // GET /workspaces/:workspaceId/agents/:agentId/sessions/:sessionId/recording
 // rrweb events for the analytics replay — same shape as getStorySessionEvents.
+// Already stored visits keep the story iframe document in this stream. The player
+// flattens it on read, so those sessions replay without a rewrite. New visits omit
+// that document here and link a story Session (agentSessionId) that the player stacks on the pane.
 const handler = async function (req, res) {
   const { Models } = req.mongo
   const { workspaceId, agentId, sessionId } = req.params

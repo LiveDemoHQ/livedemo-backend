@@ -72,9 +72,15 @@ function buildHotspotSteps({ frameX, frameY, targetText, targetHTML, targetEleme
   }]
 }
 
+// A thumbnail further than this from the click belongs to a different click.
+const CLICK_META_MAX_DIST_MS = 1000
+
 function stepsForDelta(delta, clickThumbnails) {
   const matchTs = delta.clickTimestamp != null ? delta.clickTimestamp : delta.fromTimeMs
-  const meta = pickClickMeta(clickThumbnails, matchTs)
+  const nearest = pickClickMeta(clickThumbnails, matchTs)
+  const meta = nearest && Math.abs(nearest.timestamp - matchTs) <= CLICK_META_MAX_DIST_MS
+    ? nearest
+    : null
 
   const metaHasCoords = meta
     && typeof meta.frameX === 'number'
@@ -146,6 +152,7 @@ async function createRrwebScreenDoc({
   events,
   fromTimeMs,
   toTimeMs,
+  playFromTimeMs,
   width,
   height,
   imageData,
@@ -186,6 +193,9 @@ async function createRrwebScreenDoc({
 
   if (recordingRole === 'base') {
     screenObj.snapshotPath = filePath
+    if (playFromTimeMs != null) {
+      screenObj.playFromTimeMs = playFromTimeMs
+    }
   } else {
     screenObj.eventsPath = filePath
     screenObj.baseScreenId = baseScreenId
@@ -254,12 +264,23 @@ async function processStoryDemoDom(sharedConfig, params, callback) {
 
       for (let c = 0; c < chains.length; c++) {
         const chain = chains[c]
-        const baseEvents = chain.baseEvents
-        if (!baseEvents || !baseEvents.length) {
+        if (!chain.baseEvents || !chain.baseEvents.length) {
           continue
         }
 
         const deltas = Array.isArray(chain.deltas) ? chain.deltas : []
+        // A later chain means the last click here triggered a navigation (new FullSnapshot),
+        // so that click's delta gets no screen of its own; the next base shows the result.
+        const hasNextChain = chains
+          .slice(c + 1)
+          .some((ch) => Array.isArray(ch.baseEvents) && ch.baseEvents.length)
+        // Single-click page: fold that delta's events into the base so the base shows the
+        // loaded page, not the bare FullSnapshot. Not done for multi-click pages: their
+        // earlier deltas are cumulative from the base and would replay these events twice.
+        const mergeDeltaIntoBase = hasNextChain && deltas.length === 1 && deltas[0].events.length > 0
+        const baseEvents = mergeDeltaIntoBase
+          ? chain.baseEvents.concat(deltas[0].events)
+          : chain.baseEvents
         // Hotspot for click N belongs on the screen that shows the state *before*
         // that click (Flix-style). So: base ← click0, delta0 ← click1, ...
         const firstClick = deltas[0] || null
@@ -269,9 +290,10 @@ async function processStoryDemoDom(sharedConfig, params, callback) {
           : baseEvents[baseEvents.length - 1].timestamp
 
         const baseThumb = pickThumbnail(clickThumbnails, baseThumbTs)
-        const baseName = firstClick
-          ? (deltaScreenName(firstClick, 0) || (chains.length > 1 ? `Base ${c + 1}` : 'Base'))
-          : (chains.length > 1 ? `Base ${c + 1}` : 'Base')
+        const fallbackBaseName = chains.length > 1 ? `Base ${c + 1}` : 'Base'
+        const baseName = firstClick && firstClick.targetText
+          ? deltaScreenName(firstClick, 0)
+          : fallbackBaseName
 
         const baseDoc = await createRrwebScreenDoc({
           Models,
@@ -282,6 +304,9 @@ async function processStoryDemoDom(sharedConfig, params, callback) {
           events: baseEvents,
           fromTimeMs: baseEvents[0].timestamp,
           toTimeMs: baseEvents[baseEvents.length - 1].timestamp,
+          playFromTimeMs: mergeDeltaIntoBase
+            ? chain.baseEvents[chain.baseEvents.length - 1].timestamp
+            : undefined,
           width,
           height,
           imageData: baseThumb,
@@ -305,9 +330,12 @@ async function processStoryDemoDom(sharedConfig, params, callback) {
 
         for (let d = 0; d < deltas.length; d++) {
           const delta = deltas[d]
-          deltaCounter += 1
           // CTA on this screen is the *next* click (the one performed from this state).
           const nextClick = d + 1 < deltas.length ? deltas[d + 1] : null
+          if (!nextClick && hasNextChain) {
+            continue
+          }
+          deltaCounter += 1
           const isFinalDelta = !nextClick
           const deltaMatchTs = nextClick && nextClick.clickTimestamp != null
             ? nextClick.clickTimestamp

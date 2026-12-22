@@ -52,7 +52,7 @@ const handler = function (req, res) {
               model: 'CursorPositions',
             }
           ],
-          select: '_id name type screens steps customTransitions width height imageUrl index asset playbackRate popups zoomSpans zoomSpan startTime endTime cursorPositions recordingRole baseScreenId fromTimeMs toTimeMs eventCount sandboxLinks sandboxHidden sandboxDuplicateOf',
+          select: '_id name type screens steps customTransitions width height imageUrl index asset playbackRate popups zoomSpans zoomSpan startTime endTime cursorPositions recordingRole baseScreenId fromTimeMs toTimeMs playFromTimeMs eventCount sandboxLinks sandboxHidden sandboxDuplicateOf',
         })
         .populate('content.contentId')
 

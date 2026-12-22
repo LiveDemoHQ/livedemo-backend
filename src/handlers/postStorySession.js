@@ -95,6 +95,21 @@ const handler = function (req, res) {
         sessionObj.stepsCount = requestBody.stepsCount
       }
 
+      if (requestBody.agentSessionId) {
+        // Only link a visit that belongs to this workspace. A bad id still records, unlinked.
+        return Models.AgentSession.findOne({
+          _id: requestBody.agentSessionId,
+          workspaceId,
+        }).select('_id').lean()
+          .then((agentSession) => {
+            if (agentSession) {
+
+              sessionObj.agentSessionId = agentSession._id
+            }
+            return new Models.Session(sessionObj).save()
+          })
+      }
+
       if (!requestBody.showcaseSessionId) {
 
         return new Models.Session(sessionObj).save()
@@ -113,12 +128,13 @@ const handler = function (req, res) {
         })
     })
     .then((sessionDoc) => {
-      if (sessionDoc) {
+      // Agent plays are counted on the agent visit, not as a second demo view.
+      if (sessionDoc && !sessionDoc.agentSessionId) {
 
         emitDemoEvent(Models, storyId, 'demo.viewed', { session: sessionDoc })
       }
 
-      if(!sessionDoc || !ENV.PROCESS_DEMO_ACTIVITY_EVENTS) {
+      if(!sessionDoc || sessionDoc.agentSessionId || !ENV.PROCESS_DEMO_ACTIVITY_EVENTS) {
         return sessionDoc
       }
       

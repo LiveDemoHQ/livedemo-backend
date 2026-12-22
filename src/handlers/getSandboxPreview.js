@@ -8,7 +8,7 @@ import { isObjectId } from '../helpers/sandbox/sandbox.js'
 // public URL, embed snippets and Showcase items stay the same as for StoryDemos.
 // ?screen=<id> deep link, ?flow=<flowId> start in a flow, ?restrict=1 keep the viewer in it.
 
-const SCREEN_FIELDS = '_id name type width height imageUrl index recordingRole baseScreenId fromTimeMs toTimeMs eventCount sandboxLinks sandboxHidden sandboxDuplicateOf'
+const SCREEN_FIELDS = '_id name type width height imageUrl index recordingRole baseScreenId fromTimeMs toTimeMs playFromTimeMs eventCount sandboxLinks sandboxHidden sandboxDuplicateOf'
 
 function json(value) {
     return JSON.stringify(value).replace(/</g, '\\u003c')

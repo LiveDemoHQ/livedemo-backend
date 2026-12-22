@@ -73,7 +73,7 @@ const handler = function (req, res) {
                             model: 'CursorPositions',
                         }
                     ],
-                    select: '_id name steps type cursorPositions customTransitions width height imageUrl index imageUrl asset playbackRate popups zoomSpans startTime endTime playbackRate recordingRole baseScreenId fromTimeMs toTimeMs eventCount',
+                    select: '_id name steps type cursorPositions customTransitions width height imageUrl index imageUrl asset playbackRate popups zoomSpans startTime endTime playbackRate recordingRole baseScreenId fromTimeMs toTimeMs playFromTimeMs eventCount',
                     options: {sort: {'index': 1}}
                 })
                 .lean()

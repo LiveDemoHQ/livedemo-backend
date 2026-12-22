@@ -4,6 +4,8 @@ import ENV from '../envServer.js'
 import logger from './logger.js'
 
 export const FOUNDING_PROMO_CODE = 'FOUNDING50'
+// Coupon "Founding50" (50% off one invoice, max 5, expires Dec 31 2027). Counts live on the coupon.
+export const FOUNDING_COUPON_ID = 'Ypk43v6BT'
 export const FOUNDING_PROMO_MAX_DEFAULT = 5
 
 let stripe = null
@@ -63,16 +65,12 @@ async function fetchFromStripe() {
   const stripeInstance = getStripe()
   if (!stripeInstance) return null
 
-  const list = await stripeInstance.promotionCodes.list({
-    code: FOUNDING_PROMO_CODE,
-    limit: 1
-  })
-  const promo = list.data && list.data[0]
-  if (!promo) return null
+  const coupon = await stripeInstance.coupons.retrieve(FOUNDING_COUPON_ID)
+  if (!coupon || coupon.deleted) return null
 
   return toPayload(
-    promo.times_redeemed || 0,
-    promo.max_redemptions || FOUNDING_PROMO_MAX_DEFAULT,
+    coupon.times_redeemed || 0,
+    coupon.max_redemptions || FOUNDING_PROMO_MAX_DEFAULT,
     'stripe'
   )
 }

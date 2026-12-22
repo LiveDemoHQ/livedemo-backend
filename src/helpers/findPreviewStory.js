@@ -28,7 +28,7 @@ export default function findPreviewStory(Models, storyId) {
                         model: 'CursorPositions',
                     }
                 ],
-                select: '_id name type screens steps customTransitions width height imageUrl index asset playbackRate popups zoomSpans zoomSpan startTime endTime cursorPositions recordingRole baseScreenId fromTimeMs toTimeMs eventCount',
+                select: '_id name type screens steps customTransitions width height imageUrl index asset playbackRate popups zoomSpans zoomSpan startTime endTime cursorPositions recordingRole baseScreenId fromTimeMs toTimeMs playFromTimeMs eventCount',
             })
             .populate('content.contentId'),
         Models.CursorPositions.find({ storyId }).lean()

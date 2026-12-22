@@ -15,6 +15,7 @@ const Session = new mongoose.Schema({
     // },
     // 'livedemo': a standalone demo visit (storyId set).
     // 'agent': rrweb recording of an AI agent visit — storyId null, agentSessionId set.
+    // A story played inside that visit is type 'livedemo' with the same agentSessionId.
     // Missing type on old docs means 'livedemo'.
     type: { type: String, enum: ['livedemo', 'agent'], default: 'livedemo' },
     agentSessionId: { type: mongoose.Schema.Types.ObjectId, ref: 'AgentSession', default: null },

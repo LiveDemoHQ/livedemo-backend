@@ -37,6 +37,8 @@ const Screen = new mongoose.Schema({
     eventCount:    { type: Number },
     fromTimeMs:    { type: Number },
     toTimeMs:      { type: Number },
+    // Merged base only: end of the FullSnapshot; the player animates playFromTimeMs → toTimeMs on show
+    playFromTimeMs: { type: Number },
   }, options
 )
 
