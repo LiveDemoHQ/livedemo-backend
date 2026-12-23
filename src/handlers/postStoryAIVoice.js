@@ -63,7 +63,8 @@ const handler = function (req, res) {
 
 
             return Models.Story.findOne({
-                _id: storyId
+                _id: storyId,
+                workspaceId
             })
                 .populate({
                     path: 'screens',
@@ -185,6 +186,8 @@ const handler = function (req, res) {
                         updateOne: {
                             filter: {
                                 _id: new ObjectId(resultObj.step.screenId),
+                                storyId: new ObjectId(storyId),
+                                workspaceId: new ObjectId(workspaceId),
                                 "steps": {$elemMatch: {_id: new ObjectId(resultObj.step._id)}}
                             },
                             update: {

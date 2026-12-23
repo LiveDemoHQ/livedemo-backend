@@ -39,12 +39,13 @@ const handler = function (req, res) {
             return Models.Screen.find(
                 {
                     storyId: new ObjectId(storyId),
+                    workspaceId: new ObjectId(workspaceId),
                     $or: [{steps: {$elemMatch: {"view.viewType": 'hotspot'}}}, {steps: {$elemMatch: {"view.viewType": 'tooltip'}}}]
                 })
                 .lean()
         })
         .then((screenDocs) => {
-            return Models.Story.findOne({_id: storyId}).lean()
+            return Models.Story.findOne({_id: storyId, workspaceId}).lean()
                 .then((storyDoc) => {
                     return {
                         screenDocs,
@@ -109,6 +110,8 @@ Rephrase them to be numbered, consequential and coherent like a  guide `
                         updateOne: {
                             filter: {
                                 _id: new ObjectId(step.screenId),
+                                storyId: new ObjectId(storyId),
+                                workspaceId: new ObjectId(workspaceId),
                                 "steps": {$elemMatch: {_id: new ObjectId(step._id)}}
                             },
                             update: {

@@ -33,7 +33,8 @@ const handler = function (req, res) {
 
       return Models.Story.findOneAndUpdate(
         {
-          _id: storyId
+          _id: storyId,
+          workspaceId
         },
         {
           $set: {

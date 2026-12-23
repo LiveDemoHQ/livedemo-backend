@@ -49,7 +49,7 @@ const handler = function(req, res){
         updateObj.status = status
       }
 
-      return Models.Story.findOneAndUpdate({ _id: storyId },  { $set: updateObj }, {
+      return Models.Story.findOneAndUpdate({ _id: storyId, workspaceId },  { $set: updateObj }, {
         new: true,
         overwrite: false
       }).lean()

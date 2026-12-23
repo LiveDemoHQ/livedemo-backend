@@ -80,7 +80,8 @@ const handler = async function (req, res) {
 
 
             return Models.Story.findOne({
-                _id: storyId
+                _id: storyId,
+                workspaceId
             })
                 .populate({
                     path: 'screens',

@@ -14,7 +14,7 @@ const handler = function (req, res) {
     let requestBody = null
 
     let workspaceId = req.params.workspaceId
-    // let storyId = req.params.storyId
+    let storyId = req.params.storyId
     // let screenId = req.params.screenId
     // let stepId = req.params.stepId
     let screenId = req.params.screenId
@@ -81,6 +81,8 @@ const handler = function (req, res) {
                 // works for any discriminator (Screenshot, Page) without a type filter.
                 return Models.Screen.findOneAndUpdate({
                     _id: new ObjectId(screenId),
+                    storyId,
+                    workspaceId,
                     'steps._id': new ObjectId(stepId)
                 }, {
                     $set: updateObj

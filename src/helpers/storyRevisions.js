@@ -5,17 +5,17 @@ import ENV from '../envServer.js'
 const MAX_REVISIONS_PER_STORY = Number(ENV.STORY_REVISIONS_MAX) || 1000
 
 export async function captureScreenPreImage(Models, { storyId, workspaceId, screenId }) {
-  const screen = await Models.Screen.findOne({ _id: screenId, storyId }).lean()
+  const screen = await Models.Screen.findOne({ _id: screenId, storyId, workspaceId }).lean()
   if (!screen) return null
 
   return { storyId, workspaceId, scope: 'screen', screenId, screenPreImage: screen }
 }
 
 export async function captureStoryPreImage(Models, { storyId, workspaceId, fullScreens = false }) {
-  const story = await Models.Story.findById(storyId).lean()
+  const story = await Models.Story.findOne({ _id: storyId, workspaceId }).lean()
   if (!story) return null
 
-  const screens = await Models.Screen.find({ storyId })
+  const screens = await Models.Screen.find({ storyId, workspaceId })
     .select(fullScreens ? undefined : '_id index')
     .lean()
 

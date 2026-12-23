@@ -51,7 +51,7 @@ const handler = function (req, res) {
       //   updateObj['popups.formId'] = null
       // }
 
-      return Models.Screen_Screenshot.findOneAndUpdate({ _id: screenId }, {
+      return Models.Screen_Screenshot.findOneAndUpdate({ _id: screenId, storyId, workspaceId }, {
         $set: updateObj
       }, {
         new: true,
@@ -88,7 +88,7 @@ const handler = function (req, res) {
 
         return newForm.save()
           .then((newFormDoc) => {
-            return Models.Screen_Screenshot.findOneAndUpdate({ _id: screenId }, {
+            return Models.Screen_Screenshot.findOneAndUpdate({ _id: screenId, storyId, workspaceId }, {
                 $set: {
                   ['popups.formId']: newFormDoc._id,
                   ['popups.alignment']: 'center',

@@ -243,6 +243,7 @@ import showcases from './handlers/showcases.js'
 import ownClaims from './handlers/ownClaims.js'
 import migrateDemos from './handlers/migrateDemos.js'
 import checklists from './handlers/checklists.js'
+import internalRoute from './helpers/internalAuth.js'
 import getShowcasePlayerHandler from './handlers/getShowcasePlayer.js'
 import sandbox from './handlers/sandbox.js'
 
@@ -509,17 +510,17 @@ app.post('/payments/verify-checkout-session', [setupMongo], postVerifyCheckoutSe
 
 app.post('/payments/freeActivate', [setupMongo], postPaymentFreeActivateHandler)
 
-app.post('/payments/afterPayment', [setupMongo], postPaymentAfterPaymentHandler)
+app.post('/payments/afterPayment', [setupMongo], internalRoute(postPaymentAfterPaymentHandler))
 
 app.post('/verifyPaymentCharge', [setupMongo], postVerifyPaymentChargeHandler)
 
-app.post('/payments/chargeInternal', [setupMongo], postPaymentChargeInternalHandler)
+app.post('/payments/chargeInternal', [setupMongo], internalRoute(postPaymentChargeInternalHandler))
 
-app.post('/jobs/finalizeSubscription', [setupMongo], postJobFinalizeSubscriptionHandler)
+app.post('/jobs/finalizeSubscription', [setupMongo], internalRoute(postJobFinalizeSubscriptionHandler))
 
-app.post('/jobs/cancelSubscription', [setupMongo], postJobCancelSubscriptionHandler)
+app.post('/jobs/cancelSubscription', [setupMongo], internalRoute(postJobCancelSubscriptionHandler))
 
-app.post('/jobs/expireSubscriptions', [setupMongo], postJobExpireSubscriptionsHandler)
+app.post('/jobs/expireSubscriptions', [setupMongo], internalRoute(postJobExpireSubscriptionsHandler))
 
 
 app.get('/workspaces/:workspaceId/stories/:storyId', [setupMongo], getStoryByIdHandler)
@@ -856,6 +857,7 @@ app.delete('/users/api-keys/:keyId', [setupMongo, sessionOnly], apiKeys.remove)
 app.get('/.well-known/oauth-authorization-server', oauth.metadata)
 app.post('/oauth/register', [setupMongo], oauth.register)
 app.get('/oauth/authorize', [setupMongo], oauth.authorize)
+app.get('/oauth/authorize/preview', [setupMongo], oauth.preview)
 app.post('/oauth/authorize/decision', [setupMongo, sessionOnly], oauth.decision)
 app.post('/oauth/token', [setupMongo], oauth.token)
 

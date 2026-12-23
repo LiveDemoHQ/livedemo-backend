@@ -4,8 +4,18 @@ import authUtils from '../helpers/authUtils.js'
 import claimBrowserSessionForUser from '../helpers/claimBrowserSessionForUser.js'
 import { getPostAuthRedirectPath } from '../helpers/emailHelpers.js'
 import { assertNotSsoEnforced } from '../helpers/sso.js'
+import ipRateLimit from '../helpers/agent/ipRateLimit.js'
+import LambdaRateLimiter from 'lambda-rate-limiter'
+import { httpError } from '../helpers/agent/http.js'
 
 import logger from '../helpers/logger.js'
+
+const checkIpLimit = ipRateLimit({
+  limit: 20,
+  interval: 15 * 60 * 1000,
+  message: 'Too many login attempts, please try again later'
+})
+const emailLimiter = LambdaRateLimiter({ interval: 15 * 60 * 1000, uniqueTokenPerInterval: 5000 })
 
 const handler = function (req, res) {
   let { Models, conn } = req.mongo
@@ -51,6 +61,11 @@ const handler = function (req, res) {
         throw error
       }
     })
+    .then(() => checkIpLimit(req))
+    .then(() => emailLimiter.check(10, String(requestBody.email || '').trim().toLowerCase()).catch(() => {
+
+      httpError(ResponseCodes['429_TOO_MANY_REQUESTS'], 'Too many login attempts, please try again later')
+    }))
     .then(() => {
       const email = requestBody.email
       const password = requestBody.password
@@ -108,6 +123,20 @@ const handler = function (req, res) {
       if (error.resultResponse) {
 
         resultResponse = error.resultResponse
+      } else if (error.locked) {
+
+        resultResponse = {
+          statusCode: ResponseCodes['429_TOO_MANY_REQUESTS'],
+          headers: {
+            'Access-Control-Max-Age': 600,
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Headers': 'ClientId,Authorization,Content-Type,Accept',
+            'Access-Control-Allow-Credentials': true,
+          },
+          body: JSON.stringify({
+            error: 'Too many login attempts. Try again later or reset your password.'
+          })
+        }
       } else {
 
 
@@ -121,7 +150,7 @@ const handler = function (req, res) {
             'Access-Control-Allow-Credentials': true, // Required for cookies, authorization headers with HTTPS
           },
           body: JSON.stringify({
-            error: error.message || 'Incorrect Email Or Password'
+            error: 'Incorrect Email Or Password'
           })
         }
 

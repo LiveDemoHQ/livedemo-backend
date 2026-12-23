@@ -35,6 +35,8 @@ const handler = async function (req, res) {
 
             return Models.Screen.findOneAndUpdate({
                 _id: screenId,
+                storyId,
+                workspaceId,
                 'steps._id': new ObjectId(stepId)
             }, {
                 $set: {

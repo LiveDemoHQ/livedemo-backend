@@ -55,7 +55,7 @@ const handler = function (req, res) {
         })
         .then((audioDoc) => {
 
-            return Models.Screen.findOneAndUpdate({_id: new ObjectId(screenId), 'steps._id': new ObjectId(stepId)}, {
+            return Models.Screen.findOneAndUpdate({_id: new ObjectId(screenId), storyId, workspaceId, 'steps._id': new ObjectId(stepId)}, {
                 $set: {
                     "steps.$.stepAudioId": audioDoc._id
                 }

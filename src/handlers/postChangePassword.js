@@ -4,6 +4,7 @@ import changePasswordValidator from '../helpers/validators/oldLambdaRoutes/users
 import authUtils from '../helpers/authUtils.js'
 import AuthTokenStatuses from '../constants/AuthTokenStatuses.js'
 import { httpError } from '../helpers/agent/http.js'
+import { LOGIN_UNLOCK_SET } from '../helpers/loginLockout.js'
 
 import logger from '../helpers/logger.js'
 
@@ -39,7 +40,11 @@ const handler = function (req, res) {
       }
 
       return authUtils.generateHash(requestBody.newPassword)
-        .then((newPassHash) => Models.User.updateOne({ _id: userData._id }, { password: newPassHash }))
+        .then((newPassHash) => Models.User.updateOne({ _id: userData._id }, {
+          password: newPassHash,
+          failedLoginAttempts: 0,
+          loginLockedUntil: null
+        }))
         // Sign out every existing session and kill any other reset links
         .then(() => Promise.all([
           Models.AuthToken_User.updateMany({ userId: userData._id, status: AuthTokenStatuses.ACTIVE }, { status: AuthTokenStatuses.EXPIRED }),

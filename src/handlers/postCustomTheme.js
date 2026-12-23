@@ -42,7 +42,8 @@ const handler = function (req, res) {
       let watermarkConfigUrl = requestBody.watermarkConfig.url
 
       return Models.Story.findOneAndUpdate({
-        _id: storyId
+        _id: storyId,
+        workspaceId
       }, {
         $set: {
           'custom.theme.isActive': isActive,

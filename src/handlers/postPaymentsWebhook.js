@@ -282,7 +282,7 @@ const handler = async function (req, res) {
     logger.error(`[webhook] signature verification failed — ${err.message}`, { eventName: 'POST_PAYMENTS_WEBHOOK_FAILED' })
     return res.status(ResponseCodes['400_BAD_REQUEST']).json({
       error: true,
-      message: `Webhook Error: ${err.message}`,
+      message: 'Webhook Error',
     })
   }
 
@@ -329,7 +329,7 @@ const handler = async function (req, res) {
     logger.error(`[webhook] processing error type=${event.type} id=${event.id} — ${err.message}`, { eventName: 'POST_PAYMENTS_WEBHOOK_FAILED', err: err })
     res.status(ResponseCodes['500_INTERNAL_SERVER_ERROR']).json({
       error: true,
-      message: err.message,
+      message: 'Webhook processing failed',
     })
   }
 }

@@ -41,7 +41,7 @@ const handler = async function (req, res) {
 
             if (sourceScreenId) {
                 // Use the imageUrl from an existing screen
-                const sourceScreen = await Models.Screen.findOne({ _id: sourceScreenId }).lean()
+                const sourceScreen = await Models.Screen.findOne({ _id: sourceScreenId, workspaceId }).lean()
                 if (!sourceScreen) {
                     const err = new Error('Source screen not found')
                     err.resultResponse = {
@@ -75,6 +75,8 @@ const handler = async function (req, res) {
             // Only update when popup.type === 'popup' and showPreviewImage is true
             const screenDoc = await Models.Screen.findOne({
                 _id: screenId,
+                storyId,
+                workspaceId,
                 'steps._id': new ObjectId(stepId),
             }).lean()
 
@@ -111,7 +113,7 @@ const handler = async function (req, res) {
             }
 
             await Models.Screen.findOneAndUpdate(
-                { _id: screenId, 'steps._id': new ObjectId(stepId) },
+                { _id: screenId, storyId, workspaceId, 'steps._id': new ObjectId(stepId) },
                 { $set: { 'steps.$.view.popup.previewImageUrl': previewImageUrl } },
                 { new: true }
             )

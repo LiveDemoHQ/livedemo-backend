@@ -24,6 +24,7 @@ const handler = function (req, res) {
 
       return Models.Link.find({
           storyId: storyId,
+          workspaceId: workspaceId,
         }).lean()
     })
     .then((allLinkDocs) => {

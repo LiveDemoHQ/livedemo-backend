@@ -35,7 +35,8 @@ const handler = function (req, res) {
     })
     .then((audioUrl) => {
       return Models.Story.findOneAndUpdate({
-          _id: storyId
+          _id: storyId,
+          workspaceId
         }, {
           $set: {
             'custom.backgroundMusic.backgroundMusicUrl': audioUrl,

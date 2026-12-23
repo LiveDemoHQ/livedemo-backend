@@ -39,7 +39,7 @@ const handler = function (req, res) {
         })
         .then(() => {
             if (requestBody.storyId) {
-                return Models.Story.findOne({_id: requestBody.storyId, status: StoryStatuses.UPLOADING})
+                return Models.Story.findOne({_id: requestBody.storyId, workspaceId: requestBody.workspaceId, userId: authUserDoc.id || authUserDoc._id, status: StoryStatuses.UPLOADING})
                     .then((foundStory) => {
                         if(!foundStory) {
                             throw new Error('Story not found')
@@ -92,7 +92,7 @@ const handler = function (req, res) {
 
             return helpers.writeToSystemFromStream(`${ENV.STORY_REQUESTS_FOLDER}/${storyId}.json`, contentStream, 'utf8')
                 .then((filePath) => {
-                    return Models.Story.findOneAndUpdate({_id: storyId},{
+                    const storyUpdate = {
                         _id: storyId,
                         name,
                         workspaceId,
@@ -106,9 +106,24 @@ const handler = function (req, res) {
                         videoEndMs,
                         tabInfo,
                         windowMeasures
-                    }, {upsert: true, new: true})
+                    }
+                    if (requestBody.storyId) {
+
+                        return Models.Story.findOneAndUpdate({
+                            _id: storyId,
+                            workspaceId: requestBody.workspaceId,
+                            userId: authUserDoc.id || authUserDoc._id,
+                            status: StoryStatuses.UPLOADING
+                        }, storyUpdate, { new: true })
+                    }
+                    return Models.Story.findOneAndUpdate({_id: storyId}, storyUpdate, {upsert: true, new: true})
                 })
                 .then((newStoryDoc) => {
+
+                    if (!newStoryDoc) {
+
+                        throw new Error('Story not found')
+                    }
 
                     return flixHelpers.enqueueProcessStoryDemo(newStoryDoc._id.toString(16))
                         .then(() => {

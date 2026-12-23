@@ -40,7 +40,8 @@ const handler = function (req, res) {
     .then((imageUrl) => {
 
       return Models.Story.findOneAndUpdate({
-          _id: storyId
+          _id: storyId,
+          workspaceId
         }, {
           $set: {
             'custom.theme.watermarkConfig.imageUrl': imageUrl,

@@ -11,6 +11,7 @@ import logger from '../helpers/logger.js'
 import postOAuthRegisterValidator from '../helpers/validators/oauth/postOAuthRegisterValidator.js'
 import postOAuthDecisionValidator from '../helpers/validators/oauth/postOAuthDecisionValidator.js'
 import postOAuthTokenValidator from '../helpers/validators/oauth/postOAuthTokenValidator.js'
+import { isVerifiedOAuthRedirect, oauthRedirectHost } from '../helpers/oauthAccess.js'
 
 // OAuth 2.1 authorization server for the MCP connectors (Claude.ai, ChatGPT, ...):
 //   GET  /.well-known/oauth-authorization-server   RFC 8414 metadata
@@ -140,6 +141,8 @@ const authorize = (req, res) => {
                 client_id: client.clientId,
                 client_name: client.clientName,
                 redirect_uri: params.redirect_uri,
+                redirect_host: oauthRedirectHost(params.redirect_uri),
+                verified: isVerifiedOAuthRedirect(params.redirect_uri) ? '1' : '0',
                 code_challenge: params.code_challenge,
                 code_challenge_method: 'S256',
                 state: params.state,
@@ -150,6 +153,27 @@ const authorize = (req, res) => {
 
             logger.error(error, { eventName: 'OAUTH_FAILED' })
             res.status(500).send('Authorization failed')
+        })
+}
+
+// Consent page must not trust query-string client_name; look the client up again.
+const preview = (req, res) => {
+    const params = req.query
+    return checkAuthorizeParams(req.mongo.Models, params)
+        .then(({ client, fatal }) => {
+            if (fatal || !client) return oauthError(res, 'invalid_client', fatal || 'Unknown client')
+            json(res, 200, {
+                client_id: client.clientId,
+                client_name: client.clientName,
+                redirect_uri: params.redirect_uri,
+                redirect_host: oauthRedirectHost(params.redirect_uri),
+                verified: isVerifiedOAuthRedirect(params.redirect_uri)
+            })
+        })
+        .catch(error => {
+
+            logger.error(error, { eventName: 'OAUTH_FAILED' })
+            oauthError(res, 'server_error', 'Authorization failed', 500)
         })
 }
 
@@ -206,7 +230,8 @@ function issueTokens(Models, { userId, clientId, existing }) {
             clientId: 'oauth',
             oauthClientId: clientId,
             name: client ? client.clientName : 'MCP client',
-            prefix: 'OAuth'
+            prefix: 'OAuth',
+            scopes: [SCOPE]
         }))
     return save.then(() => ({
         access_token: accessToken,
@@ -267,6 +292,7 @@ export default {
     metadata,
     register,
     authorize,
+    preview,
     decision,
     token
 }

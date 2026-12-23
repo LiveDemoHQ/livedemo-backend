@@ -31,7 +31,7 @@ const handler = function (req, res) {
 
       // Load recording metadata for proposed order validation
       const screenIds = screens.map((s) => s._id)
-      const screenDocs = await Models.Screen.find({ _id: { $in: screenIds }, storyId }).lean()
+      const screenDocs = await Models.Screen.find({ _id: { $in: screenIds }, storyId, workspaceId }).lean()
       const byId = new Map(screenDocs.map((s) => [String(s._id), s]))
 
       const proposed = screens.map((s) => {
@@ -56,6 +56,8 @@ const handler = function (req, res) {
           updateOne: {
             filter: {
               _id: screen._id,
+              storyId,
+              workspaceId,
             },
             update: {
               index: screen.index,

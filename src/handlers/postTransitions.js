@@ -60,11 +60,11 @@ const handler = function (req, res) {
         content: content,
       })
 
-      return Models.Screen.findOneAndUpdate({ _id: screenId }, { $push: { customTransitions: newTransition } }, { new: true })
+      return Models.Screen.findOneAndUpdate({ _id: screenId, storyId, workspaceId }, { $push: { customTransitions: newTransition } }, { new: true })
         .then((res) => {
 
 
-          return Models.Screen.findOne({ _id: screenId, 'customTransitions._id': newTransition._id })
+          return Models.Screen.findOne({ _id: screenId, storyId, workspaceId, 'customTransitions._id': newTransition._id })
             .populate('customTransitions.gotoScreen', 'name _id')
             .lean()
             .then((screenDoc) => {

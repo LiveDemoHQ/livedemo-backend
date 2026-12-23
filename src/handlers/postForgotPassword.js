@@ -91,8 +91,7 @@ const handler = function (req, res) {
           },
           body: JSON.stringify({
             message: 'Something wrong happened',
-            error: true,
-            errorMessage: error.message
+            error: true
           })
         }
 

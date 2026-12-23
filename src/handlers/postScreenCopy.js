@@ -41,9 +41,17 @@ const handler = function (req, res) {
 
             return Models.Story.findOne({_id: storyId, workspaceId: workspaceId})
                 .then((storyDoc) => {
+                    if (!storyDoc) {
+
+                        throw new Error('Story not found')
+                    }
                     storyDocGlobal = storyDoc
-                    return Models.Screen.findOne({_id: screenId}).lean()
+                    return Models.Screen.findOne({_id: screenId, workspaceId}).lean()
                         .then((screenDoc) => {
+                            if (!screenDoc) {
+
+                                throw new Error('Screen not found')
+                            }
                             if (screenDoc && screenDoc.recordingRole) {
                                 const error = new Error('Copying rrweb screens is not supported')
                                 error.resultResponse = {
@@ -78,6 +86,7 @@ const handler = function (req, res) {
                 const afterDoc = await Models.Screen.findOne({
                     _id: afterScreenId,
                     storyId,
+                    workspaceId,
                 }).lean()
                 if (!afterDoc) {
                     const error = new Error('afterScreenId not found in this story')
@@ -97,12 +106,12 @@ const handler = function (req, res) {
             } else if (screenDoc.storyId && String(screenDoc.storyId) === String(storyId)) {
                 insertIndex = screenDoc.index + 1
             } else {
-                const last = await Models.Screen.findOne({ storyId }).sort({ index: -1 }).lean()
+                const last = await Models.Screen.findOne({ storyId, workspaceId }).sort({ index: -1 }).lean()
                 insertIndex = last ? last.index + 1 : 0
             }
 
             await Models.Screen.updateMany(
-                { storyId, index: { $gte: insertIndex } },
+                { storyId, workspaceId, index: { $gte: insertIndex } },
                 { $inc: { index: 1 } },
             )
 
@@ -151,7 +160,7 @@ const handler = function (req, res) {
                             .save()
                     })
                     .then((newScreenDoc) => {
-                        return Models.Story.findOneAndUpdate({_id: storyId}, {
+                        return Models.Story.findOneAndUpdate({_id: storyId, workspaceId}, {
                             $push: {
                                 screens: newScreenId
                             }
@@ -193,7 +202,7 @@ const handler = function (req, res) {
                     }).save()
                 })
                     .then((newScreenDoc) => {
-                        return Models.Story.findOneAndUpdate({_id: storyId}, {
+                        return Models.Story.findOneAndUpdate({_id: storyId, workspaceId}, {
                             $push: {
                                 screens: newScreenId
                             }

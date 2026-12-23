@@ -4,6 +4,7 @@ import { S3Client, PutObjectAclCommand } from '@aws-sdk/client-s3'
 import { Upload } from '@aws-sdk/lib-storage'
 import ENV from '../envServer.js'
 import {getUserByAccessToken} from './authHelpers.js'
+import { assertOAuthTokenAllowed } from './oauthAccess.js'
 import {pipeline, Readable} from 'stream'
 import * as fs from 'fs'
 import ResponseCodes from '../constants/ResponseCodes.js'
@@ -344,6 +345,11 @@ async function authReq(req, Models) {
         let error = new Error(e.message || 'Authorization token not found')
         error.resultResponse = resultResponse
         throw error
+    }
+
+    if (Models !== undefined) {
+
+        await assertOAuthTokenAllowed(req, token, Models)
     }
 
     return {

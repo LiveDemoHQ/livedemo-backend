@@ -61,7 +61,7 @@ const handler = function (req, res) {
 
       if (Object.keys(updateObj).length !== 0) {
 
-        return Models.Form.findOneAndUpdate({ _id: formId}, { $set: updateObj }, {
+        return Models.Form.findOneAndUpdate({ _id: formId, workspaceId }, { $set: updateObj }, {
             new: true,
             overwrite: false
           })

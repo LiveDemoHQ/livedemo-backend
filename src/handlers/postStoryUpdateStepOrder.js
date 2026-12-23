@@ -27,7 +27,7 @@ const handler = function (req, res) {
     .then(async (requestBody) => {
       let steps = requestBody.steps
 
-      let screen = await Models.Screen.findOne({ _id: screenId, storyId }).lean()
+      let screen = await Models.Screen.findOne({ _id: screenId, storyId, workspaceId }).lean()
       if (!screen) {
         httpError(ResponseCodes['404_NOT_FOUND'], 'Screen not found')
       }
@@ -49,7 +49,7 @@ const handler = function (req, res) {
         }
       })
 
-      return Models.Screen.updateOne({ _id: screenId }, { $set: { steps: reorderedSteps } })
+      return Models.Screen.updateOne({ _id: screenId, storyId, workspaceId }, { $set: { steps: reorderedSteps } })
     })
     .then(() => {
       const resultResponse = {

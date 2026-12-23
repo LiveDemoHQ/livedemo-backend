@@ -87,7 +87,7 @@ const handler = function (req, res) {
           }),
           SCREENDOC_ENCODING
         )
-        await Models.Story.updateOne({ _id: storyId }, { $set: { filePath } })
+        await Models.Story.updateOne({ _id: storyId, workspaceId }, { $set: { filePath } })
       }
 
       const recording = await readRecording(filePath)

@@ -29,7 +29,7 @@ const handler = function (req, res) {
     })
     .then(() => {
 
-      return Models.Screen.findOneAndUpdate({ _id: screenId }, {
+      return Models.Screen.findOneAndUpdate({ _id: screenId, storyId, workspaceId }, {
         $pull: {
           steps: { _id: stepId }
         }

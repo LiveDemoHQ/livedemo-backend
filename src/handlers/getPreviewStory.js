@@ -70,7 +70,7 @@ const handler = function (req, res) {
         })
         .then((foundStory) => {
             if (link) {
-                return Models.Link.findOne({_id: link}).lean()
+                return Models.Link.findOne({_id: link, storyId: foundStory._id}).lean()
                     .then(linkDoc => {
                         if (!linkDoc || !linkDoc.variables) {
                             throw new Error('Cannot find link')

@@ -34,3 +34,8 @@ src/injectScript/injectScript.bundle.js
 
 tools/uploadVideos/credentials.json
 tools/uploadVideos/token.json
+tools/uploadVideos/
+
+certs/
+*.pem
+nohup.out

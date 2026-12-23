@@ -22,10 +22,11 @@ const handler = function (req, res) {
         })
         .then(async () => {
 
-            return Models.Link.deleteOne({_id: linkId})
+            return Models.Link.deleteOne({_id: linkId, storyId, workspaceId})
                 .then(() => {
                     return Models.Story.findOneAndUpdate({
                         _id: storyId,
+                        workspaceId
                         // 'links._id': linkId
                     }, {
                         $pull: {

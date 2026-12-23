@@ -36,11 +36,12 @@ const handler = function (req, res) {
 
       let isPublished = requestBody.isPublished
 
-      return Models.Story.findOneAndUpdate({ _id: storyId }, { $set: { isPublished: isPublished } }, { new: true })
+      return Models.Story.findOneAndUpdate({ _id: storyId, workspaceId }, { $set: { isPublished: isPublished } }, { new: true })
         .then(() => {
 
           return Models.Story.findOne({
-              _id: storyId
+              _id: storyId,
+              workspaceId
             })
             .populate({
               path: 'screens',

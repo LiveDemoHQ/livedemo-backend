@@ -199,14 +199,16 @@ const handler = function (req, res) {
 
       if (Object.keys(updateObj).length !== 0) {
 
-        return Models.Screen.findOneAndUpdate({ _id: screenId, 'steps._id': stepId }, { $set: updateObj }, {
+        return Models.Screen.findOneAndUpdate({ _id: screenId, storyId, workspaceId, 'steps._id': stepId }, { $set: updateObj }, {
             new: true,
             overwrite: false
           })
           .then((result) => {
 
             return Models.Screen.findOne({
-                _id: screenId
+                _id: screenId,
+                storyId,
+                workspaceId
               })
               .populate({
                 path: 'steps.view.popup.formId',

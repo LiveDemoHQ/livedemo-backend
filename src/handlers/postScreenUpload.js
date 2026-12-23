@@ -29,7 +29,7 @@ const handler = function (req, res) {
     })
     .then(async () => {
 
-      return Models.Story.findOne({ _id: storyId }).lean()
+      return Models.Story.findOne({ _id: storyId, workspaceId }).lean()
     }).then((storyDoc) => {
       let newScreenIndex = storyDoc.screens.length
 
@@ -60,7 +60,7 @@ const handler = function (req, res) {
               .then((insertRes) => insertRes._id)
           })
           .then((screenId) => {
-            return Models.Story.findOneAndUpdate({ _id: storyId }, {
+            return Models.Story.findOneAndUpdate({ _id: storyId, workspaceId }, {
                 $push: { screens: screenId }
               })
               .then(() => screenId)
@@ -89,7 +89,7 @@ const handler = function (req, res) {
               })
           })
           .then((screenId) => {
-            return Models.Story.findOneAndUpdate({ _id: storyId }, {
+            return Models.Story.findOneAndUpdate({ _id: storyId, workspaceId }, {
                 $push: { screens: screenId }
               })
               .then(() => screenId)

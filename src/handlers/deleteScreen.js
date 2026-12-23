@@ -21,7 +21,7 @@ const handler = function (req, res) {
       helpers.validateUserHasAccessToWorkspace(authUserDoc, workspaceId)
     })
     .then(async () => {
-      const screenDoc = await Models.Screen.findOne({ _id: screenId }).lean()
+      const screenDoc = await Models.Screen.findOne({ _id: screenId, storyId, workspaceId }).lean()
       if (!screenDoc) {
         httpError(ResponseCodes['404_NOT_FOUND'], 'Screen not found')
       }
@@ -30,6 +30,7 @@ const handler = function (req, res) {
       if (screenDoc.recordingRole === 'base') {
         const linkedDelta = await Models.Screen.findOne({
           storyId,
+          workspaceId,
           recordingRole: 'delta',
           baseScreenId: screenId,
         }).lean()
@@ -47,6 +48,7 @@ const handler = function (req, res) {
       if (screenDoc.recordingRole === 'delta' && screenDoc.baseScreenId) {
         const prevScreen = await Models.Screen.findOne({
           storyId,
+          workspaceId,
           index: { $lt: screenDoc.index },
           $or: [
             { _id: screenDoc.baseScreenId },
@@ -77,24 +79,24 @@ const handler = function (req, res) {
         }
       }
 
-      return Models.Screen.findOneAndDelete({ _id: screenId })
+      return Models.Screen.findOneAndDelete({ _id: screenId, storyId, workspaceId })
         .then(() => {
 
-          return Models.Story.findOneAndUpdate({ _id: storyId }, {
+          return Models.Story.findOneAndUpdate({ _id: storyId, workspaceId }, {
               $pull: {
                 screens: screenId
               }
             }, { new: true })
             // Story.screens is in push order, not display order — reindex from
             // the `index` field, which is what every read path sorts by.
-            .then(() => Models.Screen.find({ storyId }).sort({ index: 1 }).select('_id').lean())
+            .then(() => Models.Screen.find({ storyId, workspaceId }).sort({ index: 1 }).select('_id').lean())
             .then(sortedScreens => {
               let updateOps = []
               sortedScreens.forEach((screen, index) => {
 
                 updateOps.push({
                   updateOne: {
-                    filter: { _id: screen._id },
+                    filter: { _id: screen._id, storyId, workspaceId },
                     update: {
                       index: index,
                     }

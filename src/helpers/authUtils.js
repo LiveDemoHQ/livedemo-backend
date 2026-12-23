@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs'
 import AuthTokenTypes from '../constants/AuthTokenTypes.js'
 import AuthTokenStatuses from '../constants/AuthTokenStatuses.js'
 import { getUserByAccessToken, hashToken } from './authHelpers.js'
+import { isLoginLocked, nextLoginFailureState, LOGIN_UNLOCK_SET } from './loginLockout.js'
 
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000
 
@@ -88,15 +89,42 @@ function authenticateUser(email, password, UserModel) {
         throw new Error('Incorrect Email Or Password')
       }
 
+      if (isLoginLocked(user)) {
+
+        const error = new Error('Too many login attempts. Try again later or reset your password.')
+        error.locked = true
+        throw error
+      }
+
       return new Promise((resolve, reject) => {
         user.comparePassword(password, (err, response) => {
-          if (response) {
-            resolve(user.toJSON())
+          if (err) {
+            reject(err)
+          } else if (response) {
+            resolve(user)
           } else {
-            reject(new Error('Incorrect Email Or Password'))
+            reject(user)
           }
         })
-      })
+      }).then(
+        (matched) => UserModel.updateOne({ _id: matched._id }, { $set: LOGIN_UNLOCK_SET }).then(() => matched.toJSON()),
+        (failedUser) => {
+          if (!failedUser || !failedUser._id) throw failedUser
+          const next = nextLoginFailureState(failedUser)
+          return UserModel.updateOne({ _id: failedUser._id }, { $set: {
+            failedLoginAttempts: next.failedLoginAttempts,
+            loginLockedUntil: next.loginLockedUntil
+          } }).then(() => {
+            if (next.locked) {
+
+              const error = new Error('Too many login attempts. Try again later or reset your password.')
+              error.locked = true
+              throw error
+            }
+            throw new Error('Incorrect Email Or Password')
+          })
+        }
+      )
     })
 }
 

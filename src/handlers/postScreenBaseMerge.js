@@ -92,7 +92,7 @@ const handler = function (req, res) {
         httpError(ResponseCodes['404_NOT_FOUND'], 'Story not found')
       }
 
-      const source = await Models.Screen.findOne({ _id: screenId }).lean()
+      const source = await Models.Screen.findOne({ _id: screenId, workspaceId }).lean()
       if (!source || source.type !== ScreenTypes.SCREEN_PAGE || !source.recordingRole) {
         httpError(
           ResponseCodes['400_BAD_REQUEST'],
@@ -118,7 +118,7 @@ const handler = function (req, res) {
         if (!source.baseScreenId) {
           httpError(ResponseCodes['400_BAD_REQUEST'], 'Delta is missing baseScreenId')
         }
-        const base = await Models.Screen.findOne({ _id: source.baseScreenId }).lean()
+        const base = await Models.Screen.findOne({ _id: source.baseScreenId, workspaceId }).lean()
         if (!base || base.recordingRole !== 'base') {
           httpError(ResponseCodes['400_BAD_REQUEST'], 'Delta baseScreenId must resolve to a base screen')
         }
@@ -171,6 +171,7 @@ const handler = function (req, res) {
         const afterDoc = await Models.Screen.findOne({
           _id: afterScreenId,
           storyId,
+          workspaceId,
         }).lean()
         if (!afterDoc) {
           httpError(ResponseCodes['404_NOT_FOUND'], 'afterScreenId not found in this story')
@@ -179,12 +180,12 @@ const handler = function (req, res) {
       } else if (source.storyId && String(source.storyId) === String(storyId)) {
         insertIndex = source.index + 1
       } else {
-        const last = await Models.Screen.findOne({ storyId }).sort({ index: -1 }).lean()
+        const last = await Models.Screen.findOne({ storyId, workspaceId }).sort({ index: -1 }).lean()
         insertIndex = last ? last.index + 1 : 0
       }
 
       await Models.Screen.updateMany(
-        { storyId, index: { $gte: insertIndex } },
+        { storyId, workspaceId, index: { $gte: insertIndex } },
         { $inc: { index: 1 } },
       )
 
@@ -218,7 +219,7 @@ const handler = function (req, res) {
       }).save()
 
       await Models.Story.findOneAndUpdate(
-        { _id: storyId },
+        { _id: storyId, workspaceId },
         { $push: { screens: newScreenId } },
       )
 

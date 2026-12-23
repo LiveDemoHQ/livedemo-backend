@@ -89,7 +89,9 @@ const handler = function (req, res) {
 
 
       return Models.Screen.findOne({
-        _id: screenId
+        _id: screenId,
+        storyId,
+        workspaceId
       }).lean()
     })
     .then(async (screenDoc) => {

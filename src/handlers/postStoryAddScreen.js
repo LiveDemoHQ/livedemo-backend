@@ -27,7 +27,8 @@ const handler = function (req, res) {
       let screenId = requestBody.screenId
 
       return Models.Story.findOneAndUpdate({
-        _id: storyId
+        _id: storyId,
+        workspaceId
       }, {
         $addToSet: { screens: screenId }
       }, { new: true })

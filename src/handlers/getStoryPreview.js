@@ -106,7 +106,7 @@ const handler = function (req, res) {
         .then(storyDoc => {
 
             if (link) {
-                return Models.Link.findOne({_id: link}).lean()
+                return Models.Link.findOne({_id: link, storyId: storyDoc._id}).lean()
                     .then(linkDoc => {
                         if (!linkDoc || !linkDoc.variables) {
                             throw new Error('Cannot find link')
@@ -129,6 +129,8 @@ const handler = function (req, res) {
             let firstScreen = storyDoc.screens && storyDoc.screens.length && storyDoc.screens[0]
 
             let thumbnailImage = firstScreen.type === ScreenTypes.SCREEN_VIDEO ? `https://image.mux.com/${firstScreen.asset.playback_ids[0].id}/thumbnail.png` : firstScreen.imageUrl
+            const storyName = he.encode(storyDoc.name || '')
+            const storyThumb = he.encode(thumbnailImage || '')
 
             let htmlString = '<html><head>'
 
@@ -137,7 +139,7 @@ const handler = function (req, res) {
                 '    <meta name="msapplication-TileImage" content="https://livedemo-cdn.s3.amazonaws.com/static/logo-round.png"/>\n' +
                 '    <link rel="alternate" type="application/json+oembed"\n' +
                 `          href="${ENV.STORIES_API}/oembed?url=${ENV.STORIES_API}/workspaces/${storyDoc.workspaceId}/stories/${storyDoc._id}/preview"\n` +
-                `          title="${storyDoc.name}"/>\n` +
+                `          title="${storyName}"/>\n` +
                 '    <meta charSet="UTF-8"/>\n' +
                 '    <meta name="generator"\n' +
                 '          content="Powered by LiveDemo -- Demo the future. Visit us at https://livedemo.ai."/>\n' +
@@ -148,20 +150,20 @@ const handler = function (req, res) {
                 '    <meta name="copyright" content="LiveDemo"/>\n' +
                 '    <meta name="twitter:card" content="player"/>\n' +
                 '    <meta name="twitter:site" content="@Live_Demo_Live"/>\n' +
-                `    <meta name="twitter:title" content="${storyDoc.name}"/>\n` +
+                `    <meta name="twitter:title" content="${storyName}"/>\n` +
                 '    <meta name="twitter:description" content=""/>\n' +
                 '    <meta name="twitter:image:alt" content=""/>\n' +
                 '    <meta name="twitter:image"\n' +
-                `          content="${thumbnailImage}"/>\n` +
+                `          content="${storyThumb}"/>\n` +
                 `    <meta name="twitter:player" content="${ENV.STORIES_API}/workspaces/${storyDoc.workspaceId}/stories/${storyDoc._id}/preview?step=1"/>\n` +
                 '    <meta name="twitter:player:width" content="480"/>\n' +
                 '    <meta name="twitter:player:height" content="242"/>\n' +
                 '    <meta property="og:locale" content="en_US"/>\n' +
                 '    <meta property="og:site_name" content="LiveDemo"/>\n' +
-                `    <meta name="title" property="og:title" content="${storyDoc.name}"/>\n` +
+                `    <meta name="title" property="og:title" content="${storyName}"/>\n` +
                 '    <meta name="description" property="og:description" content=""/>\n' +
                 '    <meta name="image" property="og:image"\n' +
-                `          content="${thumbnailImage}"/>\n` +
+                `          content="${storyThumb}"/>\n` +
                 `    <meta property="og:url" content="${ENV.STORIES_API}/workspaces/${storyDoc.workspaceId}/stories/${storyDoc._id}/preview?step=1"/>\n` +
                 '    <meta property="og:image:width" content="480"/>\n' +
                 '    <meta property="og:image:height" content="242"/>\n' +

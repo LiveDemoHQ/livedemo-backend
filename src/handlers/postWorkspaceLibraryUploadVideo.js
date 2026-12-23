@@ -66,7 +66,7 @@ const handler = function (req, res) {
 
               })
               .then((screenVideoDoc) => {
-                return Models.Story.findOneAndUpdate({ _id: storyDoc._id }, {
+                return Models.Story.findOneAndUpdate({ _id: storyDoc._id, workspaceId }, {
                     $push: { screens: screenVideoDoc._id }
                   })
                   .then(() => screenVideoDoc)

@@ -1,6 +1,5 @@
 import crypto from 'crypto'
-import axios from 'axios'
-import { assertPublicUrl } from './publicUrl.js'
+import { assertPublicUrl, fetchPublicUrl } from './publicUrl.js'
 
 import logger from '../logger.js'
 
@@ -104,7 +103,7 @@ export function normalizeLink(href, origin) {
 
 async function sitemapUrls(root, limit) {
     try {
-        const res = await axios.get(new URL('/sitemap.xml', root).toString(), { timeout: 10000, maxContentLength: 5 * 1024 * 1024, maxRedirects: 2 })
+        const res = await fetchPublicUrl(new URL('/sitemap.xml', root).toString(), { timeout: 10000, maxContentLength: 5 * 1024 * 1024 }, { maxRedirects: 2 })
         const locs = Array.from(String(res.data).matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)).map(m => m[1])
         const pages = locs.filter(u => !/\.xml$/i.test(u)).map(u => normalizeLink(u, root.origin)).filter(Boolean)
         return [...new Set(pages)].slice(0, limit)
@@ -128,9 +127,7 @@ async function renderPage(browser, url) {
         // Redirects / sub-navigations to private hosts are refused, not just the first URL
         await page.setRequestInterception(true)
         page.on('request', (request) => {
-            if (!request.isNavigationRequest()) {
-                return ['image', 'media', 'font'].includes(request.resourceType()) ? request.abort() : request.continue()
-            }
+            if (['image', 'media', 'font'].includes(request.resourceType())) return request.abort()
             assertPublicUrl(request.url()).then(() => request.continue(), () => request.abort())
         })
         await page.setUserAgent('Mozilla/5.0 (compatible; LiveDemoBot/1.0; +https://livedemo.ai)')

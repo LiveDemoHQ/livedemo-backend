@@ -31,7 +31,8 @@ const handler = function (req, res) {
             let varValue = requestBody.value
 
             return Models.Story.findOneAndUpdate({
-                _id: storyId
+                _id: storyId,
+                workspaceId
             }, {
                 $push: {
                     'custom.variables': {

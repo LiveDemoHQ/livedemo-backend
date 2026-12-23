@@ -31,7 +31,8 @@ const handler = function (req, res) {
         let isTabsEnabled = requestBody.isTabsEnabled
 
         return Models.Story.findOneAndUpdate({
-          _id: storyId
+          _id: storyId,
+          workspaceId
         }, {
           $set: {
             'custom.misc.isActive': isActive,

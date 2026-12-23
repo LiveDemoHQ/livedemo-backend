@@ -107,6 +107,8 @@ const handler = function (req, res) {
 
         return Models.Screen.findOneAndUpdate({
             _id: screenId,
+            storyId,
+            workspaceId,
             'customTransitions._id': transitionId
           }, { $set: updateObj }, {
             new: true,
@@ -114,7 +116,7 @@ const handler = function (req, res) {
           })
           .then((newScreenDoc) => {
 
-            return Models.Screen.findOne({ _id: screenId, 'customTransitions._id': transitionId})
+            return Models.Screen.findOne({ _id: screenId, storyId, workspaceId, 'customTransitions._id': transitionId})
               .populate('customTransitions.gotoScreen', 'name _id')
               .lean()
               .then((screenDoc) => {

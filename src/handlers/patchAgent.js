@@ -134,7 +134,7 @@ const handler = async function (req, res) {
       }
 
       const existingDemoIds = existing.map(s => String(s.demoId))
-      const storyDocs = await Models.Story.find({ _id: { $in: ids } }).select('_id name').lean()
+      const storyDocs = await Models.Story.find({ _id: { $in: ids }, workspaceId }).select('_id name').lean()
       for (const story of storyDocs) {
         if (existingDemoIds.includes(String(story._id))) continue
         const source = await new Models.AgentKnowledgeSource({

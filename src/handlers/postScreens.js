@@ -47,7 +47,7 @@ function handler(req, res){
       httpError(ResponseCodes['400_BAD_REQUEST'], 'Legacy HTML page screens are disabled; use DOM (rrweb) recording')
     })
     .then((newScreen) => {
-      return Models.Story.findOneAndUpdate({ _id: storyId }, {
+      return Models.Story.findOneAndUpdate({ _id: storyId, workspaceId }, {
           $push: {
             screens: newScreen._id
           }
@@ -140,7 +140,7 @@ async function createRrwebScreen({ Models, requestBody, workspaceId, storyId, au
   }
 
   if (recordingRole === 'delta') {
-    const baseDoc = await Models.Screen.findOne({ _id: baseScreenId, storyId }).lean()
+    const baseDoc = await Models.Screen.findOne({ _id: baseScreenId, storyId, workspaceId }).lean()
     if (!baseDoc) {
       httpError(ResponseCodes['404_NOT_FOUND'], 'baseScreenId not found in this story')
     }
@@ -165,7 +165,7 @@ async function createRrwebScreen({ Models, requestBody, workspaceId, storyId, au
 
   await helpers.writeToSystem(filePath, stringifyRrwebEvents(events), SCREENDOC_ENCODING)
 
-  const storyDoc = await Models.Story.findOne({ _id: storyId }).lean()
+  const storyDoc = await Models.Story.findOne({ _id: storyId, workspaceId }).lean()
   const screensLength = storyDoc.screens.length
 
   const screenObj = {
@@ -228,7 +228,7 @@ async function createLegacyHtmlScreen({ Models, requestBody, workspaceId, storyI
   const documentString = parse5.serialize(document)
   await helpers.writeToSystem(screenDir, documentString, SCREENDOC_ENCODING)
 
-  const storyDoc = await Models.Story.findOne({ _id: storyId }).lean()
+  const storyDoc = await Models.Story.findOne({ _id: storyId, workspaceId }).lean()
   let screensLength = storyDoc.screens.length
 
   let screenObj = {

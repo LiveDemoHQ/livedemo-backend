@@ -64,10 +64,10 @@ const handler = function (req, res) {
       return newForm.save()
     })
     .then((newFormDoc) => {
-      let { screenId, stepId, transitionId, type } = requestBody
+      let { screenId, stepId, transitionId, type, storyId } = requestBody
 
       if(type === FormTypes.STEP) {
-        return Models.Screen.findOneAndUpdate({ _id: screenId, 'steps._id': stepId }, {
+        return Models.Screen.findOneAndUpdate({ _id: screenId, workspaceId, ...(storyId ? { storyId } : {}), 'steps._id': stepId }, {
             $set: {
               'steps.$.view.popup.formId': newFormDoc._id,
               'steps.$.view.popup.alignment': 'center',
@@ -82,7 +82,7 @@ const handler = function (req, res) {
             return newFormDoc
           })
       } else if(type === FormTypes.TRANSITION) {
-        return Models.Screen.findOneAndUpdate({ _id: screenId,'customTransitions._id': transitionId }, {
+        return Models.Screen.findOneAndUpdate({ _id: screenId, workspaceId, ...(storyId ? { storyId } : {}), 'customTransitions._id': transitionId }, {
             $set: {
               'customTransitions.$.popup.formId': newFormDoc._id,
               'customTransitions.$.popup.alignment': 'center',

@@ -47,7 +47,7 @@ const handler = function (req, res) {
       }
 
       return Models.Form.findOneAndUpdate(
-        { _id: formId, 'fields._id': fieldId },
+        { _id: formId, workspaceId, 'fields._id': fieldId },
         { $set: updateObj },
         { new: true }
       )

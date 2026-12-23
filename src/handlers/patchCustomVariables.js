@@ -31,6 +31,7 @@ const handler = function (req, res) {
 
             return Models.Story.findOneAndUpdate({
                 _id: storyId,
+                workspaceId,
                 'custom.variables._id': varId
             }, {
                 $set: {

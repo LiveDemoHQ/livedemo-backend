@@ -71,7 +71,7 @@ const handler = function (req, res) {
         notFound('Screen not found in story')
       }
 
-      const videoScreenDoc = await Models.Screen.findOne({ _id: screenId }).lean()
+      const videoScreenDoc = await Models.Screen.findOne({ _id: screenId, storyId, workspaceId }).lean()
       if (!videoScreenDoc) {
         notFound('Screen not found')
       }
@@ -104,7 +104,7 @@ const handler = function (req, res) {
       const nextIndex = videoScreenDoc.index + 1
 
       await Models.Screen.updateMany(
-        { storyId, index: { $gte: nextIndex } },
+        { storyId, workspaceId, index: { $gte: nextIndex } },
         { $inc: { index: 1 } },
       )
 
@@ -121,7 +121,7 @@ const handler = function (req, res) {
         type: ScreenTypes.SCREEN_SCREENSHOT,
       }).save()
 
-      await Models.Story.findOneAndUpdate({ _id: storyId }, {
+      await Models.Story.findOneAndUpdate({ _id: storyId, workspaceId }, {
         $push: { screens: newScreenId },
       })
 

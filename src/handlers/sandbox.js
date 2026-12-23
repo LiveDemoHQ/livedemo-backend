@@ -33,7 +33,7 @@ async function loadSandbox(req) {
     if (!isObjectId(storyId)) notFound('Sandbox')
     const story = await Models.Story.findOne({ _id: storyId, workspaceId, mode: 'sandbox', deletedAt: null }).lean()
     if (!story) notFound('Sandbox')
-    const screens = await Models.Screen.find({ storyId }).select('_id name index recordingRole baseScreenId sandboxLinks sandboxHidden sandboxDuplicateOf').lean()
+    const screens = await Models.Screen.find({ storyId, workspaceId }).select('_id name index recordingRole baseScreenId sandboxLinks sandboxHidden sandboxDuplicateOf').lean()
     return {
         Models,
         story,
@@ -71,7 +71,7 @@ const patchSandbox = wrap(async (req, res) => {
         updates['sandbox.flows'] = normalizeFlows(body.flows, { screenIds: ctx.screenIds, currentFlows: ctx.flows })
     }
 
-    const updated = await Models.Story.findOneAndUpdate({ _id: story._id }, { $set: updates }, { new: true }).select('sandbox').lean()
+    const updated = await Models.Story.findOneAndUpdate({ _id: story._id, workspaceId: story.workspaceId }, { $set: updates }, { new: true }).select('sandbox').lean()
     sendJson(res, updated.sandbox)
 })
 
@@ -130,7 +130,7 @@ const postLink = wrap(async (req, res) => {
     const screen = screenOf(screens, req.params.screenId)
     if ((screen.sandboxLinks || []).length >= 100) httpError(ResponseCodes['400_BAD_REQUEST'], 'Up to 100 links per screen')
     const link = normalizeLink(helpers.validateBody(req.body || {}, postSandboxLinkValidator).value, ctx)
-    const updated = await Models.Screen_Page.findOneAndUpdate({ _id: screen._id }, { $push: { sandboxLinks: link } }, { new: true }).select('sandboxLinks').lean()
+    const updated = await Models.Screen_Page.findOneAndUpdate({ _id: screen._id, storyId: req.params.storyId, workspaceId: req.params.workspaceId }, { $push: { sandboxLinks: link } }, { new: true }).select('sandboxLinks').lean()
     sendJson(res, updated.sandboxLinks[updated.sandboxLinks.length - 1])
 })
 
@@ -141,7 +141,7 @@ const patchLink = wrap(async (req, res) => {
     if (!existing) notFound('Link')
     const link = { ...normalizeLink(helpers.validateBody(req.body || {}, patchSandboxLinkValidator).value, ctx, existing), _id: existing._id, syncGroupId: existing.syncGroupId }
     const updated = await Models.Screen_Page.findOneAndUpdate(
-        { _id: screen._id },
+        { _id: screen._id, storyId: req.params.storyId, workspaceId: req.params.workspaceId },
         { $set: { 'sandboxLinks.$[l]': link } },
         {
             new: true,
@@ -155,7 +155,7 @@ const deleteLink = wrap(async (req, res) => {
     const { Models, screens } = await loadSandbox(req)
     const screen = screenOf(screens, req.params.screenId)
     if (!isObjectId(req.params.linkId)) notFound('Link')
-    await Models.Screen_Page.updateOne({ _id: screen._id }, { $pull: { sandboxLinks: { _id: req.params.linkId } } })
+    await Models.Screen_Page.updateOne({ _id: screen._id, storyId: req.params.storyId, workspaceId: req.params.workspaceId }, { $pull: { sandboxLinks: { _id: req.params.linkId } } })
     sendJson(res, { ok: true })
 })
 
@@ -181,7 +181,7 @@ const mergeScreen = wrap(async (req, res) => {
 
     // Incoming links now land on the kept screen
     await Models.Screen_Page.updateMany(
-        { storyId: story._id, 'sandboxLinks.gotoScreen': from._id },
+        { storyId: story._id, workspaceId: story.workspaceId, 'sandboxLinks.gotoScreen': from._id },
         { $set: { 'sandboxLinks.$[l].gotoScreen': into._id } },
         { arrayFilters: [{ 'l.gotoScreen': from._id }] }
     )
@@ -193,12 +193,12 @@ const mergeScreen = wrap(async (req, res) => {
     const moved = (from.sandboxLinks || [])
         .filter(l => String(l.gotoScreen) !== intoId && !targets.has(String(l.gotoScreen)))
         .map(({ _id, ...link }) => ({ ...link, anchor: { ...link.anchor, rrwebNodeId: sameChain ? link.anchor.rrwebNodeId : null } }))
-    if (moved.length) await Models.Screen_Page.updateOne({ _id: into._id }, { $push: { sandboxLinks: { $each: moved } } })
+    if (moved.length) await Models.Screen_Page.updateOne({ _id: into._id, storyId: story._id, workspaceId: story.workspaceId }, { $push: { sandboxLinks: { $each: moved } } })
     // Never delete: later deltas of its chain replay through it
-    await Models.Screen_Page.updateOne({ _id: from._id }, { $set: { sandboxDuplicateOf: into._id, sandboxHidden: true } })
+    await Models.Screen_Page.updateOne({ _id: from._id, storyId: story._id, workspaceId: story.workspaceId }, { $set: { sandboxDuplicateOf: into._id, sandboxHidden: true } })
 
     const { flows, startScreenId } = remapFlows(story.sandbox || {}, fromId, intoId)
-    await Models.Story.updateOne({ _id: story._id }, { $set: { 'sandbox.flows': flows, 'sandbox.startScreenId': startScreenId } })
+    await Models.Story.updateOne({ _id: story._id, workspaceId: story.workspaceId }, { $set: { 'sandbox.flows': flows, 'sandbox.startScreenId': startScreenId } })
     sendJson(res, { ok: true })
 })
 
@@ -206,18 +206,18 @@ const deleteScreen = wrap(async (req, res) => {
     const { Models, story, screens } = await loadSandbox(req)
     const screen = screenOf(screens, req.params.screenId)
 
-    await Models.Screen_Page.updateMany({ storyId: story._id }, { $pull: { sandboxLinks: { gotoScreen: screen._id } } })
+    await Models.Screen_Page.updateMany({ storyId: story._id, workspaceId: story.workspaceId }, { $pull: { sandboxLinks: { gotoScreen: screen._id } } })
     const { flows, startScreenId } = remapFlows(story.sandbox || {}, String(screen._id), null)
-    await Models.Story.updateOne({ _id: story._id }, { $set: { 'sandbox.flows': flows, 'sandbox.startScreenId': startScreenId } })
+    await Models.Story.updateOne({ _id: story._id, workspaceId: story.workspaceId }, { $set: { 'sandbox.flows': flows, 'sandbox.startScreenId': startScreenId } })
 
     const replayedThrough = screen.recordingRole === 'base' && screens.some(s => String(s.baseScreenId) === String(screen._id))
     if (replayedThrough) {
 
-        await Models.Screen_Page.updateOne({ _id: screen._id }, { $set: { sandboxHidden: true } })
+        await Models.Screen_Page.updateOne({ _id: screen._id, storyId: story._id, workspaceId: story.workspaceId }, { $set: { sandboxHidden: true } })
     } else {
 
-        await Models.Screen.deleteOne({ _id: screen._id })
-        await Models.Story.updateOne({ _id: story._id }, { $pull: { screens: screen._id } })
+        await Models.Screen.deleteOne({ _id: screen._id, storyId: story._id, workspaceId: story.workspaceId })
+        await Models.Story.updateOne({ _id: story._id, workspaceId: story.workspaceId }, { $pull: { screens: screen._id } })
     }
     sendJson(res, { ok: true, hidden: replayedThrough })
 })

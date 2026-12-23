@@ -1,4 +1,5 @@
 import helpers from '../helpers/livedemoHelpers.js'
+import { screenRawFilter } from '../helpers/tenancy.js'
 import patchScreenValidator from '../helpers/validators/stories/screens/patchScreenValidator.js'
 import ResponseCodes from '../constants/ResponseCodes.js'
 import { httpError, wouldBreakRrwebChainOrder } from '../helpers/rrwebScreenGuards.js'
@@ -63,7 +64,7 @@ const handler = function (req, res) {
       }
 
       if (index || index === 0) {
-        const allScreens = await Models.Screen.find({ storyId }).lean()
+        const allScreens = await Models.Screen.find({ storyId, workspaceId }).lean()
         const proposed = allScreens.map((s) => {
           if (String(s._id) === String(screenId)) {
             return {
@@ -88,7 +89,7 @@ const handler = function (req, res) {
         }
       }
 
-      return Models.Screen.db.collection('screens').findOneAndUpdate({ _id: new ObjectId(screenId) },  { $set: updateObj }, {
+      return Models.Screen.db.collection('screens').findOneAndUpdate(screenRawFilter(screenId, storyId, workspaceId),  { $set: updateObj }, {
         returnDocument: 'after'
       })
     })

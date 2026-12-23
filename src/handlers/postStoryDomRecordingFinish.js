@@ -108,7 +108,7 @@ const handler = function (req, res) {
       await helpers.writeToSystem(filePath, JSON.stringify(recording), SCREENDOC_ENCODING)
 
       await Models.Story.updateOne(
-        { _id: storyId },
+        { _id: storyId, workspaceId },
         {
           $set: {
             filePath,

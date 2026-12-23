@@ -12,7 +12,7 @@ const handler = function (req, res) {
     let requestBody = null
 
     let workspaceId = req.params.workspaceId
-    // let storyId = req.params.storyId
+    let storyId = req.params.storyId
     // let screenId = req.params.screenId
     // let stepId = req.params.stepId
     let screenId = req.params.screenId
@@ -71,7 +71,7 @@ const handler = function (req, res) {
             return updateObj
         })
         .then((updateObj) => {
-            return Models.Screen.findById(screenId)
+            return Models.Screen.findOne({ _id: screenId, storyId, workspaceId })
                 .then((screenDoc) => {
                     return {updateObj, screenDoc}
                 })
@@ -84,6 +84,8 @@ const handler = function (req, res) {
 
                     return Models.Screen_Video.findOneAndUpdate({
                         _id: screenId,
+                        storyId,
+                        workspaceId,
                         'zoomSpans._id': zoomSpanId
                     }, {$set: updateObj}, {
                         new: true,
@@ -91,7 +93,7 @@ const handler = function (req, res) {
                     })
                         .then((newScreenDoc) => {
 
-                            return Models.Screen_Video.findOne({_id: screenId, 'zoomSpans._id': zoomSpanId})
+                            return Models.Screen_Video.findOne({_id: screenId, storyId, workspaceId, 'zoomSpans._id': zoomSpanId})
                                 .lean()
                                 .then((screenDoc) => {
                                     return screenDoc.zoomSpans.find(span => span._id.toString() === zoomSpanId)
@@ -107,13 +109,15 @@ const handler = function (req, res) {
                     logger.info(updateObj, { eventName: 'PATCH_ZOOM_SPAN' })
                     return Models.Screen_Screenshot.findOneAndUpdate({
                         _id: screenId,
+                        storyId,
+                        workspaceId,
                     }, {$set: updateObj}, {
                         new: true,
                         overwrite: false
                     })
                         .then((newScreenDoc) => {
 
-                            return Models.Screen_Screenshot.findOne({_id: screenId})
+                            return Models.Screen_Screenshot.findOne({_id: screenId, storyId, workspaceId})
                                 .lean()
                                 .then((screenDoc) => {
                                     return screenDoc.zoomSpan

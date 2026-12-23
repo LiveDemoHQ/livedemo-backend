@@ -11,7 +11,7 @@ const handler = function (req, res) {
     let requestBody = null
 
     let workspaceId = req.params.workspaceId
-    // let storyId = req.params.storyId
+    let storyId = req.params.storyId
     // let screenId = req.params.screenId
     // let stepId = req.params.stepId
     let screenId = req.params.screenId
@@ -30,7 +30,7 @@ const handler = function (req, res) {
             helpers.validateUserHasAccessToWorkspace(authUserDoc, workspaceId)
         })
         .then(() => {
-            return Models.Screen.findById(screenId)
+            return Models.Screen.findOne({ _id: screenId, storyId, workspaceId })
         })
         .then((screenDoc) => {
             const {startTime, duration, width, height, editorWidth, editorHeight} = requestBody
@@ -50,7 +50,7 @@ const handler = function (req, res) {
                 }).save()
                     .then((newZoomSpanVideoDoc) => {
 
-                        return Models.Screen_Video.findOneAndUpdate({_id: screenId}, {
+                        return Models.Screen_Video.findOneAndUpdate({_id: screenId, storyId, workspaceId}, {
                             $push: {
                                 'zoomSpans': newZoomSpanVideoDoc
                             }

@@ -27,7 +27,7 @@ const handler = function (req, res) {
             helpers.validateUserHasAccessToWorkspace(authUserDoc, workspaceId)
         })
         .then(() => {
-            return Models.Story.findOne({_id: storyId}).lean()
+            return Models.Story.findOne({_id: storyId, workspaceId}).lean()
         })
         .then(async (storyDoc) => {
             let newName = requestBody.name ?? ""
@@ -41,6 +41,8 @@ const handler = function (req, res) {
 
             return Models.Link.findOneAndUpdate({
                 _id: linkId,
+                storyId,
+                workspaceId
             }, {
                 $set: {
                     'name': newName,

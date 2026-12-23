@@ -1,6 +1,6 @@
-import axios from 'axios'
 import aiHelpers from '../helpers/aiHelpers.js'
 import { chunkText, storyToChunks, stripHtml } from '../helpers/agent/agentKnowledge.js'
+import { fetchPublicUrl } from '../helpers/agent/publicUrl.js'
 import { contentHash, crawlSite, renderOne } from '../helpers/agent/siteCrawler.js'
 
 import logger from '../helpers/logger.js'
@@ -10,7 +10,7 @@ import logger from '../helpers/logger.js'
 // sourceId null = reindex every source of the agent (Demos-tab save, revert).
 
 async function plainFetch(url) {
-  const response = await axios.get(url, { timeout: 20000, maxContentLength: 5 * 1024 * 1024, maxRedirects: 3 })
+  const response = await fetchPublicUrl(url, { timeout: 20000, maxContentLength: 5 * 1024 * 1024 }, { maxRedirects: 3 })
   return stripHtml(String(response.data))
 }
 

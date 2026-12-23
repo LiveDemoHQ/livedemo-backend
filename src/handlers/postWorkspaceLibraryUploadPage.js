@@ -107,7 +107,7 @@ const handler = function (req, res) {
 
       const newScreen = await new Models.Screen_Page(screenObj).save()
 
-      await Models.Story.findOneAndUpdate({ _id: storyId }, {
+      await Models.Story.findOneAndUpdate({ _id: storyId, workspaceId }, {
         $push: { screens: newScreen._id }
       })
 

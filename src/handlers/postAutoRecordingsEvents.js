@@ -16,19 +16,19 @@ const handler = function (req, res) {
     let authUserDoc = null
 
     return Promise.resolve()
-        // .then(async () => {
+        .then(async () => {
 
-        // return helpers.authReq(req, Models)
-        // })
-        .then(() => {
-            // authUserDoc = authUser
+            return helpers.authReq(req, Models)
+        })
+        .then(({authUser}) => {
+            authUserDoc = authUser
             let validatedBody = helpers.validateBody(req.body, postAutoRecordingsEventsValidator)
             requestBody = validatedBody.value
 
-            // helpers.validateUserHasAccessToWorkspace(authUserDoc, workspaceId)
+            helpers.validateUserHasAccessToWorkspace(authUserDoc, workspaceId)
         })
         .then(() => {
-            return Models.AutoRecording.findOne({_id: autoRecordingId}).lean()
+            return Models.AutoRecording.findOne({_id: autoRecordingId, workspaceId}).lean()
         })
         .then((autoRecordingDoc) => {
             if (!autoRecordingDoc) {
@@ -65,7 +65,7 @@ const handler = function (req, res) {
                 let endTimestamp = lastEvent.eventData.timestamp
 
                 promiseAfterInsert = promiseAfterInsert.then(() => {
-                    return Models.AutoRecording.findOneAndUpdate({_id: autoRecordingDoc._id}, {
+                    return Models.AutoRecording.findOneAndUpdate({_id: autoRecordingDoc._id, workspaceId}, {
                         $set: {
                             "sessionData.duration": duration,
                             "sessionData.endTimestamp": endTimestamp,

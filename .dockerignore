@@ -9,4 +9,8 @@ coverage
 .DS_Store
 src/config.json
 *.env
-
+certs/
+tools/uploadVideos/
+nohup.out
+.idea/
+*.pem

@@ -37,7 +37,7 @@ const handler = function (req, res) {
             // Find all screens in the current workspace and story, ordered by index ascending
             return Models.Screen.find({
                 storyId: storyId,
-                // workspaceId: workspaceId
+                workspaceId: workspaceId
             })
                 .sort({ index: 1 })
                 .then((screens) => {
@@ -84,7 +84,7 @@ const handler = function (req, res) {
                     ...additionalConfig
                 }})
 
-            return Models.Screen.findOneAndUpdate({ _id: screenId }, { $push: { steps: newStep } }, { new: true })
+            return Models.Screen.findOneAndUpdate({ _id: screenId, storyId, workspaceId }, { $push: { steps: newStep } }, { new: true })
                 .then(() => {
                     return newStep
                 })

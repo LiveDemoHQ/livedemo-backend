@@ -15,7 +15,7 @@ const handler = function (req, res) {
     let requestBody = null
 
     let workspaceId = req.params.workspaceId
-    // let storyId = req.params.storyId
+    let storyId = req.params.storyId
     let screenId = req.params.screenId
     let stepId = req.params.stepId
     let authUserDoc = null
@@ -33,7 +33,7 @@ const handler = function (req, res) {
             helpers.validateUserHasAccessToWorkspace(authUserDoc, workspaceId)
         })
         .then(() => {
-            return Models.Screen.findById(screenId)
+            return Models.Screen.findOne({ _id: screenId, storyId, workspaceId })
         })
         .then((screenDoc) => {
             const {delay, duration, width, height, editorWidth, editorHeight} = requestBody
@@ -57,6 +57,8 @@ const handler = function (req, res) {
                     // works for any discriminator (Screenshot, Page) without a type filter.
                     return Models.Screen.findOneAndUpdate({
                         _id: new ObjectId(screenDoc._id),
+                        storyId,
+                        workspaceId,
                         'steps._id': new ObjectId(stepId)
                     }, {
                         $set: {

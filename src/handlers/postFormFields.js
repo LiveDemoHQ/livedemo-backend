@@ -28,7 +28,7 @@ const handler = function (req, res) {
       helpers.validateUserHasAccessToWorkspace(authUserDoc, workspaceId)
     })
     .then(() => {
-      return Models.Form.findOne({ _id: formId }).lean()
+      return Models.Form.findOne({ _id: formId, workspaceId }).lean()
     })
     .then((formDoc) => {
       if (!formDoc) {
@@ -59,7 +59,7 @@ const handler = function (req, res) {
       }
 
       return Models.Form.findOneAndUpdate(
-        { _id: formId },
+        { _id: formId, workspaceId },
         { $push: { fields: newField } },
         { new: true }
       )
