@@ -5,6 +5,7 @@ import { sendEmail } from '../helpers/emails/emailsSender.js'
 import { syncSignupSubscriber } from '../helpers/sequenzy/sequenzyClient.js'
 import Templates from '../helpers/emails/templates/index.js'
 import { assertNotSsoEnforced } from '../helpers/sso.js'
+import { assertNotBlocked, blockedBody } from '../helpers/userBlock.js'
 import claimBrowserSessionForUser from '../helpers/claimBrowserSessionForUser.js'
 import { getPostAuthRedirectPath } from '../helpers/emailHelpers.js'
 import mongoose from 'mongoose'
@@ -71,6 +72,7 @@ const handler = function (req, res) {
     
     // Find or create user
     let userObj = await Models.User.findOne({ 'googleProfile.email': email }).lean()
+    assertNotBlocked(userObj)
     await assertNotSsoEnforced(Models, email, userObj && userObj._id)
     const isNewUser = !userObj
 
@@ -243,6 +245,12 @@ const handler = function (req, res) {
     let resultResponse
     if (error.resultResponse) {
       resultResponse = error.resultResponse
+    } else if (error.blocked) {
+      resultResponse = {
+        statusCode: ResponseCodes['403_FORBIDDEN'],
+        headers: CORS_HEADERS,
+        body: blockedBody(error)
+      }
     } else {
       resultResponse = {
         statusCode: ResponseCodes['500_INTERNAL_SERVER_ERROR'],

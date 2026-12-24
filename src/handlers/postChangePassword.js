@@ -5,6 +5,7 @@ import authUtils from '../helpers/authUtils.js'
 import AuthTokenStatuses from '../constants/AuthTokenStatuses.js'
 import { httpError } from '../helpers/agent/http.js'
 import { LOGIN_UNLOCK_SET } from '../helpers/loginLockout.js'
+import { assertNotBlocked, blockedBody } from '../helpers/userBlock.js'
 
 import logger from '../helpers/logger.js'
 
@@ -38,6 +39,8 @@ const handler = function (req, res) {
 
         httpError(ResponseCodes['400_BAD_REQUEST'], 'This reset link is invalid or has expired. Please request a new one.')
       }
+
+      assertNotBlocked(userData)
 
       return authUtils.generateHash(requestBody.newPassword)
         .then((newPassHash) => Models.User.updateOne({ _id: userData._id }, {
@@ -82,6 +85,18 @@ const handler = function (req, res) {
       if (error.resultResponse) {
 
         resultResponse = error.resultResponse
+      } else if (error.blocked) {
+
+        resultResponse = {
+          statusCode: ResponseCodes['403_FORBIDDEN'],
+          headers: {
+            'Access-Control-Max-Age': 600,
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Headers': 'ClientId,Authorization,Content-Type,Accept',
+            'Access-Control-Allow-Credentials': true,
+          },
+          body: blockedBody(error)
+        }
       } else {
 
         resultResponse = {

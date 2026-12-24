@@ -223,6 +223,10 @@ const acs = (req, res) => {
             const email = ssoEmail(profile, workspace)
 
             let user = await Models.User.findOne({ email }).collation({ locale: 'en', strength: 2 })
+            if (user && user.blocked) {
+
+                return res.redirect(`/blocked?reason=${encodeURIComponent(user.blockedReason || '')}`)
+            }
             if (!user) {
 
                 user = await new Models.User({

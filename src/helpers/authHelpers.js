@@ -2,6 +2,7 @@ import crypto from 'crypto'
 import AuthTokenStatuses from '../constants/AuthTokenStatuses.js'
 import AuthTokenTypes from '../constants/AuthTokenTypes.js'
 import { normalizeSubscriptions } from './subscriptionHelpers.js'
+import { assertNotBlocked } from './userBlock.js'
 
 // Long-lived API keys (ld_live_…) and OAuth access tokens (ld_oat_…) are stored as a SHA-256 hash in `token`
 export const API_TOKEN_RE = /^ld_(live|oat)_[A-Za-z0-9]{20,}$/
@@ -41,6 +42,8 @@ export function getUserByAccessToken(token, UserModel, AuthToken) {
                         throw new Error('No user found by the userId from the access token')
                     }
 
+                    assertNotBlocked(userData)
+
                     const user = JSON.parse(JSON.stringify(userData))
                     if (user.subscriptions) {
                       user.subscriptions = normalizeSubscriptions(user.subscriptions)
@@ -64,6 +67,8 @@ export function getUserAndTokenByInstanceId(instanceId, UserModel, AuthToken) {
                     if (!userData) {
                         throw new Error('No user found by the userId from the access token')
                     }
+
+                    assertNotBlocked(userData)
 
                     const user = JSON.parse(JSON.stringify(userData))
                     if (user.subscriptions) {

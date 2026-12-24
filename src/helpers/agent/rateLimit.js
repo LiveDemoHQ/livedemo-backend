@@ -4,9 +4,8 @@ import { httpError } from './http.js'
 
 const limiters = {}
 
-export function clientIp(req) {
-    return String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim()
-}
+// The first x-forwarded-for hop is client-written; see ipRateLimit.js
+export { clientIp } from './ipRateLimit.js'
 
 // Fixed window per token. Rejects with a 429 httpError.
 // ponytail: in-memory per API instance; move to a Mongo/Redis counter when we run >1 instance behind the LB.

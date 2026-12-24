@@ -233,6 +233,8 @@ import agentEmails from './handlers/agentEmails.js'
 import providerKeys from './handlers/providerKeys.js'
 import marketo from './handlers/marketo.js'
 import apiKeys from './handlers/apiKeys.js'
+import adminUsers from './handlers/adminUsers.js'
+import { blockedPageHtml } from './helpers/userBlock.js'
 import oauth from './handlers/oauth.js'
 import sessionOnly from './middlewares/sessionOnly.js'
 import sso from './handlers/sso.js'
@@ -378,6 +380,10 @@ app.get('/', (req, res) => {
 
 // Liveness: must not touch the DB, or a Mongo blip would restart every pod
 app.get('/healthz', (req, res) => res.status(200).send('ok'))
+app.get('/blocked', (req, res) => {
+    res.set('Content-Type', 'text/html; charset=utf-8')
+    res.status(403).send(blockedPageHtml(req.query.reason))
+})
 // Readiness: bufferCommands is off, so with Mongo disconnected every request would fail
 // During shutdown it fails on purpose, so no new traffic is routed here while requests drain
 let shuttingDown = false
@@ -903,6 +909,9 @@ app.put('/workspaces/:workspaceId/marketo/settings', [setupMongo, sessionOnly], 
 app.delete('/workspaces/:workspaceId/marketo', [setupMongo, sessionOnly], marketo.remove)
 
 // Personal API keys (MCP server, scripts) — Settings > API keys
+app.get('/admin/users', [setupMongo, sessionOnly], adminUsers.list)
+app.post('/admin/users/:userId/block', [setupMongo, sessionOnly], adminUsers.block)
+app.post('/admin/users/:userId/unblock', [setupMongo, sessionOnly], adminUsers.unblock)
 app.get('/users/api-keys', [setupMongo, sessionOnly], apiKeys.list)
 app.post('/users/api-keys', [setupMongo, sessionOnly], apiKeys.create)
 app.delete('/users/api-keys/:keyId', [setupMongo, sessionOnly], apiKeys.remove)

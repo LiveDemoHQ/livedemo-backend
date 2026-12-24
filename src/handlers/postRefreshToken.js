@@ -3,6 +3,7 @@ import tokenAuthenticateValidator from '../helpers/validators/oldLambdaRoutes/us
 import authUtils from '../helpers/authUtils.js'
 import AuthTokenStatuses from '../constants/AuthTokenStatuses.js'
 import helpers from '../helpers/livedemoHelpers.js'
+import { blockedBody } from '../helpers/userBlock.js'
 
 import logger from '../helpers/logger.js'
 
@@ -92,6 +93,18 @@ const handler = function (req, res) {
       if (error.resultResponse) {
 
         resultResponse = error.resultResponse
+      } else if (error.blocked) {
+
+        resultResponse = {
+          statusCode: ResponseCodes['403_FORBIDDEN'],
+          headers: {
+            'Access-Control-Max-Age': 600,
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Headers': 'ClientId,Authorization,Content-Type,Accept',
+            'Access-Control-Allow-Credentials': true,
+          },
+          body: blockedBody(error)
+        }
       } else {
 
 

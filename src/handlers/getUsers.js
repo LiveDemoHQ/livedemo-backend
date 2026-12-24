@@ -56,6 +56,7 @@ const handler = function (req, res) {
 
       res.set(resultResponse.headers)
       res.status(resultResponse.statusCode)
+      userData.staffAdmin = String(userData.email || '').toLowerCase().endsWith('@livedemo.ai')
       res.send(JSON.stringify(userData))
     })
     .catch((error) => {

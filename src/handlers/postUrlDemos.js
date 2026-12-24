@@ -5,6 +5,7 @@ import LambdaRateLimiter from 'lambda-rate-limiter'
 import helpers from '../helpers/livedemoHelpers.js'
 import postUrlDemosValidator from '../helpers/validators/urlDemos/postUrlDemosValidator.js'
 import { assertPublicUrl } from '../helpers/agent/publicUrl.js'
+import { clientIp as trustedClientIp } from '../helpers/agent/ipRateLimit.js'
 import { cloneUrlDemoWithStoryForUser } from '../helpers/cloneUrlDemoStoriesForUser.js'
 import newestWorkspaceIdForUser from '../helpers/newestWorkspaceIdForUser.js'
 import mongoose from 'mongoose';
@@ -61,10 +62,7 @@ async function tryGetAuthUser(req, Models) {
 const handler = function (req, res) {
     const { Models } = req.mongo
 
-    const clientIp =
-        (req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
-        req.socket?.remoteAddress ||
-        'unknown'
+    const clientIp = trustedClientIp(req)
 
     logger.info('[postUrlDemos] Requesting with clientIp: ' + clientIp, { eventName: 'POST_URL_DEMOS' })
 

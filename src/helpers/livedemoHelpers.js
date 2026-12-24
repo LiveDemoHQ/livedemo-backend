@@ -4,6 +4,7 @@ import { S3Client, PutObjectAclCommand } from '@aws-sdk/client-s3'
 import { Upload } from '@aws-sdk/lib-storage'
 import ENV from '../envServer.js'
 import {getUserByAccessToken} from './authHelpers.js'
+import { blockedBody } from './userBlock.js'
 import { assertOAuthTokenAllowed } from './oauthAccess.js'
 import {pipeline, Readable} from 'stream'
 import * as fs from 'fs'
@@ -343,7 +344,19 @@ async function authReq(req, Models) {
         }
     } catch (e) {
         let error = new Error(e.message || 'Authorization token not found')
-        error.resultResponse = resultResponse
+        if (e.blocked) {
+
+            error.blocked = true
+            error.blockedReason = e.blockedReason || ''
+            error.resultResponse = {
+                statusCode: ResponseCodes['403_FORBIDDEN'],
+                headers: resultResponse.headers,
+                body: blockedBody(e)
+            }
+        } else {
+
+            error.resultResponse = resultResponse
+        }
         throw error
     }
 

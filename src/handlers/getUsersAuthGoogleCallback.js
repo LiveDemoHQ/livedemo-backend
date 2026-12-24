@@ -8,6 +8,7 @@ import Templates from '../helpers/emails/templates/index.js'
 import claimBrowserSessionForUser from '../helpers/claimBrowserSessionForUser.js'
 import { getPostAuthRedirectPath } from '../helpers/emailHelpers.js'
 import { assertNotSsoEnforced } from '../helpers/sso.js'
+import { assertNotBlocked } from '../helpers/userBlock.js'
 import axios from 'axios'
 import mongoose from 'mongoose'
 import logger from '../helpers/logger.js'
@@ -51,6 +52,7 @@ const handler = function (req, res) {
 
         // Find or create user
         let userObj = await Models.User.findOne({ 'googleProfile.email': userRes.email }).lean()
+        assertNotBlocked(userObj)
         await assertNotSsoEnforced(Models, userRes.email, userObj && userObj._id)
         const isNewUser = !userObj
 
@@ -248,6 +250,7 @@ const handler = function (req, res) {
         .catch((error) => {
             logger.error(error, { eventName: 'GET_USERS_AUTH_GOOGLE_CALLBACK_FAILED' })
             if (error.ssoRedirectUrl) return res.redirect(error.ssoRedirectUrl)
+            if (error.blocked) return res.redirect(`/blocked?reason=${encodeURIComponent(error.blockedReason || '')}`)
 
             let resultResponse
             if (error.resultResponse) {

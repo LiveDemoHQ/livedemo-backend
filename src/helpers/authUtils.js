@@ -4,6 +4,7 @@ import AuthTokenTypes from '../constants/AuthTokenTypes.js'
 import AuthTokenStatuses from '../constants/AuthTokenStatuses.js'
 import { getUserByAccessToken, hashToken } from './authHelpers.js'
 import { isLoginLocked, nextLoginFailureState, LOGIN_UNLOCK_SET } from './loginLockout.js'
+import { assertNotBlocked } from './userBlock.js'
 
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000
 
@@ -107,7 +108,10 @@ function authenticateUser(email, password, UserModel) {
           }
         })
       }).then(
-        (matched) => UserModel.updateOne({ _id: matched._id }, { $set: LOGIN_UNLOCK_SET }).then(() => matched.toJSON()),
+        (matched) => {
+          assertNotBlocked(matched)
+          return UserModel.updateOne({ _id: matched._id }, { $set: LOGIN_UNLOCK_SET }).then(() => matched.toJSON())
+        },
         (failedUser) => {
           if (!failedUser || !failedUser._id) throw failedUser
           const next = nextLoginFailureState(failedUser)

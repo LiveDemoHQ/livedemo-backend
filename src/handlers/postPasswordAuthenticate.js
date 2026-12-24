@@ -7,6 +7,7 @@ import { assertNotSsoEnforced } from '../helpers/sso.js'
 import ipRateLimit from '../helpers/agent/ipRateLimit.js'
 import LambdaRateLimiter from 'lambda-rate-limiter'
 import { httpError } from '../helpers/agent/http.js'
+import { blockedBody } from '../helpers/userBlock.js'
 
 import logger from '../helpers/logger.js'
 
@@ -123,6 +124,18 @@ const handler = function (req, res) {
       if (error.resultResponse) {
 
         resultResponse = error.resultResponse
+      } else if (error.blocked) {
+
+        resultResponse = {
+          statusCode: ResponseCodes['403_FORBIDDEN'],
+          headers: {
+            'Access-Control-Max-Age': 600,
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Headers': 'ClientId,Authorization,Content-Type,Accept',
+            'Access-Control-Allow-Credentials': true,
+          },
+          body: blockedBody(error)
+        }
       } else if (error.locked) {
 
         resultResponse = {

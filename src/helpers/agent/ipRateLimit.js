@@ -1,17 +1,40 @@
+import net from 'net'
 import LambdaRateLimiter from 'lambda-rate-limiter'
 import ResponseCodes from '../../constants/ResponseCodes.js'
 import { httpError } from './http.js'
 
 import logger from '../logger.js'
 
-// Cloudflare overwrites cf-connecting-ip; the first x-forwarded-for entry is
-// whatever the client sent (Cloudflare appends to it), so it can't key a limit.
-// ponytail: a request that skips Cloudflare (straight to the Google LB) can
-// forge cf-connecting-ip too. Upgrade: only accept traffic from Cloudflare ranges.
+// Cloudflare edge ranges, same list as Traefik's websecure forwardedHeaders.trustedIPs
+// (netcup/kubernetes/traefik/traefik-config.yml). https://www.cloudflare.com/ips/
+const CLOUDFLARE_RANGES = [
+  '173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18',
+  '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13',
+  '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+  '2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32'
+]
+const cloudflare = new net.BlockList()
+for (const range of CLOUDFLARE_RANGES) {
+  const [address, prefix] = range.split('/')
+  cloudflare.addSubnet(address, Number(prefix), net.isIPv6(address) ? 'ipv6' : 'ipv4')
+}
+
+function isCloudflare(ip) {
+  const type = net.isIPv4(ip) ? 'ipv4' : net.isIPv6(ip) ? 'ipv6' : null
+  return Boolean(type) && cloudflare.check(ip, type)
+}
+
+// Traefik appends its TCP peer to x-forwarded-for and keeps what came before only when that peer is
+// Cloudflare. So the last hop is the peer: a Cloudflare edge (then cf-connecting-ip is the client, Cloudflare
+// overwrites it) or the client itself (straight to the origin). Everything before it is client-written:
+// keying on the first hop let the 2026-12-23 scan dodge the /urldemos limit with made-up addresses.
 export function clientIp(req) {
-  return req.headers['cf-connecting-ip'] ||
-    (req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
-    req.socket?.remoteAddress || 'unknown'
+  const hops = String(req.headers['x-forwarded-for'] || '').split(',').map((hop) => hop.trim()).filter(Boolean)
+  const peer = hops[hops.length - 1] || req.socket?.remoteAddress || ''
+  if (isCloudflare(peer)) {
+    return String(req.headers['cf-connecting-ip'] || hops[hops.length - 2] || peer).trim()
+  }
+  return peer || 'unknown'
 }
 
 // `limit` hits per IP per `interval` ms (window starts on the IP's first hit).

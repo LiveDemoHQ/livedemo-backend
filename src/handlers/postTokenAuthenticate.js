@@ -2,6 +2,7 @@ import ResponseCodes from '../constants/ResponseCodes.js'
 import tokenAuthenticateValidator from '../helpers/validators/oldLambdaRoutes/users/tokenAuthenticate.js'
 import authUtils from '../helpers/authUtils.js'
 import helpers from '../helpers/livedemoHelpers.js'
+import { blockedBody } from '../helpers/userBlock.js'
 
 import logger from '../helpers/logger.js'
 
@@ -66,6 +67,7 @@ const handler = function (req, res) {
         subscriptions: userData.subscriptions,
         featureFlags: userData.featureFlags,
         emailVerified: userData.emailVerified === true,
+        staffAdmin: String(userData.email || '').toLowerCase().endsWith('@livedemo.ai'),
         token: requestBody.token
       }))
     })
@@ -76,6 +78,18 @@ const handler = function (req, res) {
       if (error.resultResponse) {
 
         resultResponse = error.resultResponse
+      } else if (error.blocked) {
+
+        resultResponse = {
+          statusCode: ResponseCodes['403_FORBIDDEN'],
+          headers: {
+            'Access-Control-Max-Age': 600,
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Headers': 'ClientId,Authorization,Content-Type,Accept',
+            'Access-Control-Allow-Credentials': true,
+          },
+          body: blockedBody(error)
+        }
       } else {
 
 
