@@ -61,6 +61,8 @@ import StoryContentSchema from './StoryContent.js'
 
 import LinkSchema from './Link.js'
 import StoryRevisionSchema from './StoryRevision.js'
+import ScreenRedactionSchema from './ScreenRedaction.js'
+import ScreenMediaOriginalSchema from './ScreenMediaOriginal.js'
 import AutoRecordingSchema from './AutoRecording.js'
 import AutoRecordingEventSchema from './AutoRecordingEvent.js'
 import DemoSuggestionSchema from './DemoSuggestion.js'
@@ -92,6 +94,7 @@ import ShowcaseSessionSchema from './ShowcaseSession.js'
 import ChecklistProgressSchema from './ChecklistProgress.js'
 import OwnClaimSchema from './OwnClaim.js'
 import OwnClaimTokenSchema from './OwnClaimToken.js'
+import StoryFolderSchema from './StoryFolder.js'
 
 
 // const ChannelSchema = require('./Channel')
@@ -247,6 +250,8 @@ export const initModels = (conn) => {
 
   conn.model('Link', LinkSchema)
   conn.model('StoryRevision', StoryRevisionSchema)
+  conn.model('ScreenRedaction', ScreenRedactionSchema)
+  conn.model('ScreenMediaOriginal', ScreenMediaOriginalSchema)
 
   conn.model('DemoSuggestion', DemoSuggestionSchema)
   conn.model('AutoRecording', AutoRecordingSchema)
@@ -279,6 +284,7 @@ export const initModels = (conn) => {
   conn.model('ChecklistProgress', ChecklistProgressSchema)
   conn.model('OwnClaim', OwnClaimSchema)
   conn.model('OwnClaimToken', OwnClaimTokenSchema)
+  conn.model('StoryFolder', StoryFolderSchema)
   conn.model('OAuthClient', OAuthClientSchema)
   conn.model('OAuthCode', OAuthCodeSchema)
   conn.model('SamlRequest', SamlRequestSchema)
@@ -357,6 +363,8 @@ export const getModels = (conn) => {
     StoryContent: conn.model('StoryContent'),
     Link: conn.model('Link'),
     StoryRevision: conn.model('StoryRevision'),
+    ScreenRedaction: conn.model('ScreenRedaction'),
+    ScreenMediaOriginal: conn.model('ScreenMediaOriginal'),
     AutoRecording: conn.model('AutoRecording'),
     AutoRecordingEvent: conn.model('AutoRecordingEvent'),
     DemoSuggestion: conn.model('DemoSuggestion'),
@@ -387,6 +395,7 @@ export const getModels = (conn) => {
     ChecklistProgress: conn.model('ChecklistProgress'),
     OwnClaim: conn.model('OwnClaim'),
     OwnClaimToken: conn.model('OwnClaimToken'),
+    StoryFolder: conn.model('StoryFolder'),
 
     // Channel: conn.model('Channel'),
     // InstantMessagesChannel: conn.model('InstantMessagesChannel'),

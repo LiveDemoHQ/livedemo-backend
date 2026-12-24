@@ -37,7 +37,7 @@ const handler = function (req, res) {
     })
     .then(() => {
       return Models.Lead.find({ workspaceId: workspaceId, createdAt: { $gte: startTimestamp, $lte: endTimestamp }, },
-        '_id storyId agentId workspaceId createdAt sessionId data')
+        '_id storyId agentId workspaceId createdAt sessionId data engagementScore account qualified meetingBookedAt')
         .populate({
           path: 'storyId',
           select: '_id name ',
@@ -48,7 +48,7 @@ const handler = function (req, res) {
         })
         .populate({
           path: 'sessionId',
-          select: '_id clientIpData.country clientIpData.flag.emoji',
+          select: '_id clientIpData.country clientIpData.flag.emoji channel utm referrerHost pageHost linkName engagementScore',
         })
         .sort({createdAt: -1})
         .lean()

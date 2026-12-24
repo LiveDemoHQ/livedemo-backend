@@ -27,8 +27,9 @@ const handler = function (req, res) {
       helpers.validateUserHasAccessToWorkspace(authUserDoc, workspaceId)
     })
     .then(() => {
-      return Models.Session.find({ storyId: storyId, startTimestamp: { $gte: startTimestamp, $lte: endTimestamp }, agentSessionId: null },
-        '_id storyId workspaceId startTimestamp endTimestamp eventsClickCount createdAt duration stepsCount didPlay didComplete dropOffStep  clientIpData.ip clientIpData.country, clientIpData.city, clientIpData.flag')
+      // workspaceId too: access is checked on the workspace, so the story must be one of its own
+      return Models.Session.find({ workspaceId, storyId: storyId, startTimestamp: { $gte: startTimestamp, $lte: endTimestamp }, agentSessionId: null },
+        '_id storyId workspaceId startTimestamp endTimestamp eventsClickCount createdAt duration stepsCount didPlay didComplete dropOffStep clientIpData.ip clientIpData.country clientIpData.city clientIpData.flag maxStepIndex ctaClicks engagementScore visitNumber channel utm referrerHost pageHost linkName account leadId')
         .lean()
     })
     .then((sessionDocs) => {

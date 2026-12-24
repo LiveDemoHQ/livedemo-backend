@@ -19,6 +19,7 @@ import ffmpegPath from 'ffmpeg-static'
 import childProcess from 'child_process'
 
 import logger from '../helpers/logger.js'
+import { emailGifArgs } from '../helpers/emailGif.js'
 
 // Use /usr/bin/ffmpeg if available, otherwise fall back to ffmpeg-static default
 let getFfmpegPath = async () => {
@@ -78,11 +79,32 @@ async function mp4ToGif(videoName) {
                 let errorMessage = `FFmpeg encountered an error, check the console output`
                 let newError = new Error(errorMessage)
                 logger.info(errorMessage, { eventName: 'PROCESS_STORY_DEMO_VIDEO' });
-                throw newError
+                reject(newError)
             }
         })
     })
 
+}
+
+// Email GIF: 600 px, short, first frame is a thumbnail with a play button (helpers/emailGif.js)
+async function mp4ToEmailGif(videoName) {
+    const input = `${ENV.TMP_FOLDER}/${videoName}.mp4`
+    const output = `${ENV.TMP_FOLDER}/${videoName}_email.gif`
+    const resolvedFfmpegPath = await getFfmpegPath()
+
+    return new Promise((resolve, reject) => {
+        const child = childProcess.spawn(resolvedFfmpegPath, emailGifArgs(input, output))
+        let stderr = ''
+        child.stderr.on('data', (data) => {
+            stderr = (stderr + data.toString()).slice(-2000)
+        })
+        child.on('error', err => reject(new Error(`ffmpeg spawn error: ${err.message}`)))
+        child.on('close', (code) => {
+            if (code === 0) return resolve(output)
+            logger.error(`ffmpeg email gif failed with code ${code}: ${stderr}`, { eventName: 'PROCESS_STORY_DEMO_VIDEO_FAILED' })
+            reject(new Error(`ffmpeg email gif failed with code ${code}`))
+        })
+    })
 }
 
 async function enhanceVideoQuality(videoName) {
@@ -248,6 +270,7 @@ function getTempFilePaths(videoName) {
     return [
         `${ENV.TMP_FOLDER}/${videoName}.mp4`,
         `${ENV.TMP_FOLDER}/${videoName}.gif`,
+        `${ENV.TMP_FOLDER}/${videoName}_email.gif`,
         `${ENV.TMP_FOLDER}/${videoName}_hq.mp4`,
         `${ENV.TMP_FOLDER}/${videoName}_audio.mp4`,
     ]
@@ -308,6 +331,7 @@ async function processStoryDemoVideo(sharedConfig, params, callback) {
                 .then((gifLocation) => {
                     logger.info(gifLocation, { eventName: 'PROCESS_STORY_DEMO_VIDEO' })
                 })
+                .then(() => mp4ToEmailGif(videoName))
         })
         .then(async () => {
             const videoLocation = `${ENV.TMP_FOLDER}/${videoName}.mp4`
@@ -319,36 +343,33 @@ async function processStoryDemoVideo(sharedConfig, params, callback) {
             const gifBuff = await fsp.readFile(gifLocation)
             const gifUploadResult = await flixHelpers.uploadStoryGif(videoName, gifBuff)
 
+            const emailGifBuff = await fsp.readFile(`${ENV.TMP_FOLDER}/${videoName}_email.gif`)
+            const emailGifUploadResult = await flixHelpers.uploadStoryGif(`${videoName}-email`, emailGifBuff)
+
             await cleanupTempFiles(videoName)
 
             return {
                 videoUploadResult,
-                gifUploadResult
+                gifUploadResult,
+                emailGifUploadResult
             }
         })
-        .then(({videoUploadResult, gifUploadResult}) => {
-
-            if (storyDemo.content.contentId) {
-
-                return Models.Story.findOneAndUpdate({_id: storyDemoId}, {
-                        $set: {
-                            videoUrl: `${ENV.LIVEDEMO_CDN_URL}/${videoUploadResult.Key}`,
-                            gifUrl: `${ENV.LIVEDEMO_CDN_URL}/${gifUploadResult.Key}`,
-                        }
-                    },
-                    {
-                        new: true
-                    })
-            } else {
-
-                return new Models.StoryContent({
-                    videoUrl: `${ENV.LIVEDEMO_CDN_URL}/${videoUploadResult.Key}`,
-                    gifUrl: `${ENV.LIVEDEMO_CDN_URL}/${gifUploadResult.Key}`,
-                    storyId: storyDemo._id.toString(16),
-                    workspaceId: storyDemo.workspaceId
-                })
-                    .save()
+        .then(({videoUploadResult, gifUploadResult, emailGifUploadResult}) => {
+            const urls = {
+                videoUrl: `${ENV.LIVEDEMO_CDN_URL}/${videoUploadResult.Key}`,
+                gifUrl: `${ENV.LIVEDEMO_CDN_URL}/${gifUploadResult.Key}`,
+                emailGifUrl: `${ENV.LIVEDEMO_CDN_URL}/${emailGifUploadResult.Key}`
             }
+
+            // One StoryContent per story, reused on regenerate (the handler clears story.content.contentId, so look up by storyId)
+            return Models.StoryContent.findOneAndUpdate(
+                { storyId: storyDemo._id },
+                {
+                    $set: urls,
+                    $setOnInsert: { storyId: storyDemo._id, workspaceId: storyDemo.workspaceId }
+                },
+                { new: true, upsert: true }
+            )
         })
         .then((storyContentDoc) => {
             return Models.Story.findOneAndUpdate({_id: storyDemoId}, {

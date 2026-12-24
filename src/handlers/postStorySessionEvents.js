@@ -6,6 +6,8 @@ const { ObjectId } = mongoose.Types;
 import monq from 'monq'
 import ENV from '../envServer.js'
 import { emitDemoEvent } from '../helpers/workspaceEvents.js'
+import { foldEvents, progressUpdate, isComplete } from '../helpers/analytics/progress.js'
+import { refreshEngagementScore } from '../helpers/analytics/visits.js'
 
 import logger from '../helpers/logger.js'
 
@@ -52,26 +54,15 @@ const handler = function (req, res) {
       // helpers.validateUserHasAccessToWorkspace(authUserDoc, workspaceId)
     })
     .then(() => {
-      return Models.Session.findOne({ _id: sessionId }).lean()
+      // Only a visit of the workspace and demo in the URL: an id alone can't write into another tenant's session
+      return Models.Session.findOne({ _id: sessionId, workspaceId, storyId }).lean()
     })
     .then((sessionDoc) => {
       if(!sessionDoc) {
         throw new Error('Session not found')
       }
 
-
-      let events = requestBody.events
-
-      let eventClicksCount = events.reduce((accum, event) => {
-        if (
-          event.data && event.data.source && event.data.source === 2 &&
-          event.data && event.data.type && event.data.type === 2
-        ) {
-          accum += 1
-        }
-
-        return accum
-      }, 0)
+      let events = (Array.isArray(requestBody.events) ? requestBody.events : []).filter(event => event && typeof event === 'object')
 
       events = events.map((event) => {
         let dataSource = event.data && event.data.source
@@ -93,66 +84,47 @@ const handler = function (req, res) {
         }
       })
 
-      let promiseAfterInsert = Promise.resolve()
+      // Progress, time per step, clicks and CTA clicks, with $max / $inc only (see helpers/analytics/progress.js)
+      const folded = foldEvents(requestBody.events, {
+        lastTimestamp: sessionDoc.lastEventTimestamp,
+        lastStepIndex: sessionDoc.lastStepIndex
+      })
+      const update = progressUpdate(sessionDoc, folded)
+      const lastEvent = events[events.length - 1]
 
+      const progressSaved = !Object.keys(update).length ? Promise.resolve() : Models.Session.findOneAndUpdate({ _id: sessionDoc._id }, update, { returnDocument: 'after' }).lean()
+        .then(async (updatedSessionDoc) => {
+          if (!updatedSessionDoc) {
+            return
+          }
 
+          if (!updatedSessionDoc.didComplete && isComplete(updatedSessionDoc)) {
+            // Conditional update: exactly one batch flips didComplete, so demo.completed fires once per visit
+            const completedSessionDoc = await Models.Session.findOneAndUpdate(
+              { _id: updatedSessionDoc._id, didComplete: { $ne: true } },
+              { $set: { didComplete: true } },
+              { returnDocument: 'after' }
+            ).lean()
 
-      if (events.length) {
-        let lastEvent = events[events.length - 1]
+            if (completedSessionDoc) {
+              updatedSessionDoc = completedSessionDoc
+              emitDemoEvent(Models, completedSessionDoc.storyId || storyId, 'demo.completed', { session: completedSessionDoc })
 
-        let duration = lastEvent.eventData.timestamp - sessionDoc.startTimestamp
-        let endTimestamp = lastEvent.eventData.timestamp
-
-        let dropOffStep = lastEvent.stepIndex
-        let didPlay = lastEvent.stepIndex !== 0
-        let didComplete = sessionDoc.stepsCount && lastEvent.stepIndex === sessionDoc.stepsCount - 1
-
-        // dropOffStep: {type: Number},
-        // didPlay: {type: Boolean, default: false},
-        // didComplete: {type: Boolean, default: false},
-
-        promiseAfterInsert = promiseAfterInsert.then(() => {
-          return Models.Session.findOneAndUpdate({ _id: sessionDoc._id }, {
-            $set: {
-              duration: duration,
-              endTimestamp,
-              eventsClickCount: sessionDoc.eventsClickCount + eventClicksCount,
-              dropOffStep,
-              didPlay,
-              didComplete
+              if (ENV.PROCESS_DEMO_ACTIVITY_EVENTS && lastEvent) {
+                enqueueDemoCompletionEvent(storyId, completedSessionDoc._id.toString(), lastEvent._id.toString())
+                  .catch(err => logger.error('Failed to enqueue completion-event', { eventName: 'FAILED_TO_ENQUEUE_COMPLETION_EVENT', err: err.message }))
+              }
             }
-          }, {
-            new: true,
-            overwrite: false
-          })
-          .then(() => {
-            let notUpdatedSessionDoc = sessionDoc 
+          }
 
-            if (!notUpdatedSessionDoc.didComplete && didComplete) {
-
-              emitDemoEvent(Models, notUpdatedSessionDoc.storyId || storyId, 'demo.completed', { session: notUpdatedSessionDoc })
-            }
-
-            if(!ENV.PROCESS_DEMO_ACTIVITY_EVENTS) {
-              return notUpdatedSessionDoc
-            }
-            
-
-            if(!notUpdatedSessionDoc.didComplete && didComplete) {
-              // Did complete the story - unique event
-              return enqueueDemoCompletionEvent(storyId, notUpdatedSessionDoc._id.toString(), lastEvent._id.toString())
-            }
-            return notUpdatedSessionDoc
-          })
+          await refreshEngagementScore(Models, updatedSessionDoc)
         })
-      }
 
-      return Models.SessionEvent.insertMany(events)
-        .then(newSessionEvents => {
-
-          return promiseAfterInsert
-            .then(() => newSessionEvents)
-        })
+      return Promise.all([
+        events.length ? Models.SessionEvent.insertMany(events) : [],
+        progressSaved
+      ])
+        .then(([newSessionEvents]) => newSessionEvents)
     })
     .then((newSessionEvents) => {
 

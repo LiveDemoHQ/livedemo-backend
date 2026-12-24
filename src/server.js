@@ -20,6 +20,8 @@ import deleteTransitionHandler from './handlers/deleteTransition.js'
 import patchTransitionHandler from './handlers/patchTransition.js'
 import getStoriesHandler from './handlers/getStories.js'
 import { getWorkspaceTags, postWorkspaceTag, deleteWorkspaceTag, postWorkspaceTagAssign } from './handlers/workspaceTags.js'
+import { getDemoLibrary, getDemoLibraryFolders, postDemoLibraryFolder, patchDemoLibraryFolder, deleteDemoLibraryFolder, postDemoLibraryMove, postDemoLibraryStatus, putDemoLibraryRole } from './handlers/demoLibrary.js'
+import libraryRoleGuard from './middlewares/libraryRoleGuard.js'
 import getStoryByIdHandler from './handlers/getStoryById.js'
 import postCustomThemeUploadWatermarkImageHandler from './handlers/postCustomThemeUploadWatermarkImage.js'
 import postCustomThemeHandler from './handlers/postCustomTheme.js'
@@ -32,6 +34,7 @@ import postCustomVariablesHandler from './handlers/postCustomVariables.js'
 import patchCustomVariablesHandler from './handlers/patchCustomVariables.js'
 import deleteCustomVariablesHandler from './handlers/deleteCustomVariables.js'
 import postScreenEditTextHandler from './handlers/postScreenEditText.js'
+import * as redactions from './handlers/redactions.js'
 import patchScreenHandler from './handlers/patchScreen.js'
 import postStoryUpdateScreenOrderHandler from './handlers/postStoryUpdateScreenOrder.js'
 import postStoryUpdateStepOrderHandler from './handlers/postStoryUpdateStepOrder.js'
@@ -65,6 +68,7 @@ import postStorySessionHandler from './handlers/postStorySession.js'
 import getStorySessionEventsHandler from './handlers/getStorySessionEvents.js'
 import getWorkspaceSessionsHandler from './handlers/getWorkspaceSessions.js'
 import getWorkspaceLeadsHandler from './handlers/getWorkspaceLeads.js'
+import analytics from './handlers/analytics.js'
 import patchScreenPopupsHandler from './handlers/patchScreenPopups.js'
 
 import getStorySessionsHandler from './handlers/getStorySessions.js'
@@ -227,6 +231,7 @@ import agentKnowledgeInsights from './handlers/agentKnowledgeInsights.js'
 import workspaceWebhooks from './handlers/workspaceWebhooks.js'
 import agentEmails from './handlers/agentEmails.js'
 import providerKeys from './handlers/providerKeys.js'
+import marketo from './handlers/marketo.js'
 import apiKeys from './handlers/apiKeys.js'
 import oauth from './handlers/oauth.js'
 import sessionOnly from './middlewares/sessionOnly.js'
@@ -267,10 +272,12 @@ const privateAuthToken = ENV.PRIVATE_AUTH_TOKEN
 
 const SCREENDOC_ENCODING = 'utf-8'
 
-const options = {
+// Local HTTPS only (ENV dev1). certs/ is gitignored and dockerignored, so never read it elsewhere:
+// a top-level read would crash every image built from a clean checkout.
+const httpsOptions = () => ({
     key: fs.readFileSync('./certs/key.pem'),
     cert: fs.readFileSync('./certs/cert.pem')
-}
+})
 
 async function setupWorkers() {
     const client = monq(process.env.DB_URI || 'mongodb://localhost:27017/livedemo_app')
@@ -331,6 +338,8 @@ app.use((req, res, next) => {
     if (!req.customDomainWorkspaceId) res.set('X-Robots-Tag', 'noindex, indexifembedded')
     next()
 })
+// Demo library: sales members are read-only on every workspace route (see the middleware)
+app.use('/workspaces/:workspaceId', libraryRoleGuard)
 app.options('*', (req, res) => {
     const resultResponse = {
         statusCode: ResponseCodes['200_OK'],
@@ -370,7 +379,10 @@ app.get('/', (req, res) => {
 // Liveness: must not touch the DB, or a Mongo blip would restart every pod
 app.get('/healthz', (req, res) => res.status(200).send('ok'))
 // Readiness: bufferCommands is off, so with Mongo disconnected every request would fail
+// During shutdown it fails on purpose, so no new traffic is routed here while requests drain
+let shuttingDown = false
 app.get('/readyz', (req, res) => {
+    if (shuttingDown) return res.status(503).send('shutting down')
     const ready = conn?.readyState === 1
     res.status(ready ? 200 : 503).send(ready ? 'ready' : 'db not connected')
 })
@@ -432,6 +444,16 @@ app.get('/workspaces/:workspaceId/tags', [setupMongo], getWorkspaceTags)
 app.post('/workspaces/:workspaceId/tags', [setupMongo], postWorkspaceTag)
 app.delete('/workspaces/:workspaceId/tags/:tagId', [setupMongo], deleteWorkspaceTag)
 app.post('/workspaces/:workspaceId/tags/assign', [setupMongo], postWorkspaceTagAssign)
+
+// Demo library: folders, approval status, member roles, read-only library list (handlers/demoLibrary.js)
+app.get('/workspaces/:workspaceId/demo-library', [setupMongo], getDemoLibrary)
+app.get('/workspaces/:workspaceId/demo-library/folders', [setupMongo], getDemoLibraryFolders)
+app.post('/workspaces/:workspaceId/demo-library/folders', [setupMongo], postDemoLibraryFolder)
+app.patch('/workspaces/:workspaceId/demo-library/folders/:folderId', [setupMongo], patchDemoLibraryFolder)
+app.delete('/workspaces/:workspaceId/demo-library/folders/:folderId', [setupMongo], deleteDemoLibraryFolder)
+app.post('/workspaces/:workspaceId/demo-library/move', [setupMongo], postDemoLibraryMove)
+app.post('/workspaces/:workspaceId/demo-library/status', [setupMongo], postDemoLibraryStatus)
+app.put('/workspaces/:workspaceId/demo-library/roles/:userId', [setupMongo], putDemoLibraryRole)
 
 app.get('/workspaces/:workspaceId/library', [setupMongo], getWorkspaceLibraryHandler)
 
@@ -530,6 +552,20 @@ app.get('/workspaces/:workspaceId/stories/:storyId/sessions', [setupMongo], getS
 app.get('/workspaces/:workspaceId/sessions', [setupMongo], getWorkspaceSessionsHandler)
 
 app.get('/workspaces/:workspaceId/leads', [setupMongo], getWorkspaceLeadsHandler)
+
+// Demo reporting (handlers/analytics.js): attribution, funnel, accounts, CSV, weekly digest settings
+app.get('/workspaces/:workspaceId/analytics/attribution', [setupMongo], analytics.attribution)
+app.get('/workspaces/:workspaceId/analytics/filters', [setupMongo], analytics.filters)
+app.get('/workspaces/:workspaceId/analytics/stories/:storyId/funnel', [setupMongo], analytics.funnel)
+app.get('/workspaces/:workspaceId/analytics/accounts', [setupMongo], analytics.accounts)
+app.get('/workspaces/:workspaceId/analytics/accounts/:domain', [setupMongo], analytics.accountTimeline)
+app.get('/workspaces/:workspaceId/analytics/sessions.csv', [setupMongo], analytics.sessionsCsv)
+app.get('/workspaces/:workspaceId/analytics/digest', [setupMongo], analytics.getDigest)
+app.put('/workspaces/:workspaceId/analytics/digest', [setupMongo, sessionOnly], analytics.putDigest)
+app.put('/workspaces/:workspaceId/analytics/digest/me', [setupMongo, sessionOnly], analytics.putDigestMe)
+app.post('/workspaces/:workspaceId/analytics/digest/test', [setupMongo, sessionOnly], analytics.testDigest)
+app.get('/analytics-digest/unsubscribe/:token', [setupMongo], analytics.digestUnsubscribePage)
+app.post('/analytics-digest/unsubscribe/:token', [setupMongo, express.urlencoded({ extended: false, limit: '4kb' })], analytics.digestUnsubscribe)
 
 app.post('/workspaces/:workspaceId/stories/:storyId/aiText', [setupMongo], postStoryAITextHandler)
 
@@ -687,6 +723,15 @@ app.delete('/workspaces/:workspaceId/stories/:storyId/custom/variables/:varId', 
 
 
 app.post('/workspaces/:workspaceId/stories/:storyId/screens/:screenId/editText', [setupMongo], postScreenEditTextHandler)
+// Anonymization: blur areas on screenshot / video screens, sensitive-data scan,
+// anonymized screenshot export, capture-time privacy rules (handlers/redactions.js)
+app.get('/workspaces/:workspaceId/stories/:storyId/screens/:screenId/regions', [setupMongo], redactions.getScreenRegions)
+app.post('/workspaces/:workspaceId/stories/:storyId/screens/:screenId/regions', [setupMongo], redactions.postScreenRegions)
+app.get('/workspaces/:workspaceId/stories/:storyId/screens/:screenId/snapshot.png', [setupMongo], redactions.getScreenSnapshotPng)
+app.post('/workspaces/:workspaceId/stories/:storyId/piiScan', [setupMongo], redactions.postStoryPiiScan)
+app.post('/workspaces/:workspaceId/stories/:storyId/redactions/bulk', [setupMongo], redactions.postStoryRedactionsBulk)
+app.get('/workspaces/:workspaceId/privacyRules', [setupMongo], redactions.getPrivacyRules)
+app.patch('/workspaces/:workspaceId/privacyRules', [setupMongo], redactions.patchPrivacyRules)
 
 app.patch('/workspaces/:workspaceId/stories/:storyId/screens/:screenId', [setupMongo, rev('screen', 'screen:update')], patchScreenHandler)
 
@@ -848,6 +893,15 @@ app.get('/workspaces/:workspaceId/provider-keys', [setupMongo, sessionOnly], pro
 app.put('/workspaces/:workspaceId/provider-keys/:provider', [setupMongo, sessionOnly], providerKeys.put)
 app.delete('/workspaces/:workspaceId/provider-keys/:provider', [setupMongo, sessionOnly], providerKeys.remove)
 
+// Marketo (Settings > Integrations); leads sync via the crm-sync queue (processors/processCrmSync.js)
+app.get('/workspaces/:workspaceId/marketo', [setupMongo, sessionOnly], marketo.get)
+app.put('/workspaces/:workspaceId/marketo/connection', [setupMongo, sessionOnly], marketo.putConnection)
+app.post('/workspaces/:workspaceId/marketo/test', [setupMongo, sessionOnly], marketo.test)
+app.get('/workspaces/:workspaceId/marketo/options', [setupMongo, sessionOnly], marketo.options)
+app.get('/workspaces/:workspaceId/marketo/programs/:programId/statuses', [setupMongo, sessionOnly], marketo.statuses)
+app.put('/workspaces/:workspaceId/marketo/settings', [setupMongo, sessionOnly], marketo.putSettings)
+app.delete('/workspaces/:workspaceId/marketo', [setupMongo, sessionOnly], marketo.remove)
+
 // Personal API keys (MCP server, scripts) — Settings > API keys
 app.get('/users/api-keys', [setupMongo, sessionOnly], apiKeys.list)
 app.post('/users/api-keys', [setupMongo, sessionOnly], apiKeys.create)
@@ -978,7 +1032,7 @@ logger.info('boot', {
 })
 let server
 if (ENV.ENV === 'dev1') {
-    server = https.createServer(options, app)
+    server = https.createServer(httpsOptions(), app)
 } else {
     server = http.createServer(app)
 }
@@ -1000,6 +1054,37 @@ async function setup() {
     })
 }
 
+
+// Graceful shutdown (story-api): stop accepting, let in-flight requests finish, close Mongo, flush telemetry.
+// Kubernetes sends SIGTERM after the preStop sleep (Traefik has already dropped this endpoint by then).
+async function shutdown(signal) {
+    if (shuttingDown) return
+    shuttingDown = true
+    const limitMs = Number(process.env.SHUTDOWN_TIMEOUT_MS) || 30000
+    logger.info('shutdown', { eventName: 'SHUTDOWN_STARTED', onOneLine: true, data: { signal, limitMs } })
+    // Hard stop, kept inside terminationGracePeriodSeconds
+    setTimeout(() => process.exit(1), limitMs + 5000).unref()
+
+    try {
+        if (server.listening) {
+            // Stops accepting; idle keep-alive sockets close now, busy ones after their response
+            const closed = new Promise((resolve) => server.close(resolve))
+            // Sockets that go idle after their response would otherwise linger until keepAliveTimeout
+            const reaper = setInterval(() => server.closeIdleConnections(), 1000)
+            await Promise.race([closed, new Promise((resolve) => setTimeout(resolve, limitMs))])
+            clearInterval(reaper)
+            server.closeAllConnections()
+        }
+        await conn?.close()
+    } catch (err) {
+        logger.error('shutdown failed', { eventName: 'SHUTDOWN_FAILED', err: err })
+    }
+    logger.info('shutdown complete', { eventName: 'SHUTDOWN_COMPLETE', onOneLine: true })
+    await globalThis.shutdownTelemetry?.()
+    process.exit(0)
+}
+process.once('SIGTERM', () => shutdown('SIGTERM'))
+process.once('SIGINT', () => shutdown('SIGINT'))
 
 if (ENV.ENABLE_CONSUMER) {
     setupWorkers()

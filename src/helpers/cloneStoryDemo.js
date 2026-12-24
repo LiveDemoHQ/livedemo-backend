@@ -343,8 +343,15 @@ export async function cloneStoryDemo(storyId, userId, workspaceId, Models, optio
     clonedFrom: _sourceClonedFrom,
     screens: _oldScreens,
     content: oldContentField,
+    // Demo library: a copy starts as a draft, and keeps its folder only inside the same workspace
+    approval: _sourceApproval,
+    editedAt: _sourceEditedAt,
+    folderId: sourceFolderId,
     ...storyData
   } = storyDoc
+  if (sourceFolderId && String(storyDoc.workspaceId) === String(workspaceId)) {
+    storyData.folderId = sourceFolderId
+  }
 
   const stepIdMap = new Map(oldScreens.flatMap((screen, i) => (screen.steps || []).map((step, j) => [String(step._id), savedScreens[i].steps[j] && savedScreens[i].steps[j]._id])))
 

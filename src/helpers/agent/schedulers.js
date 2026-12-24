@@ -1,6 +1,8 @@
 import enqueueJob from '../enqueueJob.js'
 import enqueueIndexAgentKnowledge from './enqueueIndexJob.js'
 import { closeStaleAvatarUsage } from './avatarMinutes.js'
+import { queueEngagementSyncs } from '../analytics/engagementSync.js'
+import { queueDueDigests } from '../analytics/digest.js'
 
 import logger from '../logger.js'
 
@@ -11,6 +13,8 @@ import logger from '../logger.js'
 const MIN_IDLE_MS = 5 * 60 * 1000
 const SWEEP_MS = 60 * 1000
 const RECRAWL_TICK_MS = 60 * 60 * 1000
+const ENGAGEMENT_SYNC_TICK_MS = 5 * 60 * 1000
+const DIGEST_TICK_MS = 15 * 60 * 1000
 
 // Most visitors close the tab instead of hanging up: finalize sessions idle for the agent's
 // summaryIdleMinutes (default 5)
@@ -64,4 +68,7 @@ export default function startAgentSchedulers(Models) {
     setInterval(run('finalizeIdleSessions', finalizeIdleSessions), SWEEP_MS)
     setInterval(run('closeStaleAvatarUsage', closeStaleAvatarUsage), SWEEP_MS)
     setInterval(run('recrawlStaleSources', recrawlStaleSources), RECRAWL_TICK_MS)
+    // Demo reporting: CRM engagement-score pushes for idle lead sessions, and the Monday analytics digest
+    setInterval(run('queueEngagementSyncs', queueEngagementSyncs), ENGAGEMENT_SYNC_TICK_MS)
+    setInterval(run('queueDueDigests', queueDueDigests), DIGEST_TICK_MS)
 }

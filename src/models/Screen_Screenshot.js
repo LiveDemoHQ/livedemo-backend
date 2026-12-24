@@ -9,9 +9,11 @@ const options = {
 import ScreenScreenshotTransitionSchema from './ScreenScreenshotTransition.js'
 import ScreenTransitionSchema from './ScreenTransition.js'
 import ZoomSpanScreenshotSchema from "./ZoomSpanScreenshot.js";
+import { redactionFields } from './RedactionRegion.js'
 
 const ScreenScreenshot = new mongoose.Schema({
     imageUrl: { type: String },
+    ...redactionFields,
   }, options
 )
 

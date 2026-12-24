@@ -46,7 +46,7 @@ const handler = function (req, res) {
             const storyFields = {
                 name: requestBody.name,
                 workspaceId: requestBody.workspaceId,
-                userId: authUserDoc.id,
+                userId: authUserDoc._id || authUserDoc.id, // authUser is lean: no .id virtual
                 status: StoryStatuses.UPLOADING,
                 screens: [],
             }

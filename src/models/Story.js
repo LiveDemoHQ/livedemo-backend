@@ -121,6 +121,19 @@ const Story = new mongoose.Schema({
         },
 
         tags: { type: [String], default: [] },
+        // Demo library, see handlers/demoLibrary.js. No defaults: a missing folderId is the
+        // top level and a missing approval is a draft, so existing documents stay unchanged
+        folderId: { type: mongoose.Schema.Types.ObjectId, ref: 'StoryFolder' },
+        approval: {
+            type: new mongoose.Schema({
+                status: { type: String, enum: ['draft', 'in_review', 'approved'], default: 'draft' },
+                by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+                at: { type: Date },
+            }, { _id: false }),
+            default: undefined
+        },
+        // Last successful editor change to the story or one of its screens (middlewares/captureStoryRevision.js)
+        editedAt: { type: Date },
         ownable: { type: OwnableSchema, default: undefined },
         clonedFrom: { type: ClonedFromSchema, default: undefined },
         // The demo cloned into every new workspace at signup. It never counts towards user activation

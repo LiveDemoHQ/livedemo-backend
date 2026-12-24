@@ -43,14 +43,23 @@ jobs:
           username: ${{ secrets.CI_MINE_USERNAME }}
           password: ${{ secrets.CI_MINE_PASSWORD }}
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Layer cache in the GitHub Actions cache: the deps stage is reused until package.json / the lockfile change
       - name: Build and push story-api image
-        env:
-          TAG_SHA: ${{ github.sha }}
-        run: |
-          docker build --build-arg SERVICE_VERSION="${TAG_SHA}" -f ./tools/docker/Dockerfile -t "${{ env.DOCKER_IMAGE_PREFIX }}:latest" .
-          docker tag "${{ env.DOCKER_IMAGE_PREFIX }}:latest" "${{ env.DOCKER_IMAGE_PREFIX }}:${TAG_SHA}"
-          docker push "${{ env.DOCKER_IMAGE_PREFIX }}:${TAG_SHA}"
-          docker push "${{ env.DOCKER_IMAGE_PREFIX }}:latest"
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./tools/docker/Dockerfile
+          target: api
+          push: true
+          build-args: SERVICE_VERSION=${{ github.sha }}
+          tags: |
+            ${{ env.DOCKER_IMAGE_PREFIX }}:${{ github.sha }}
+            ${{ env.DOCKER_IMAGE_PREFIX }}:latest
+          cache-from: type=gha,scope=story-api
+          cache-to: type=gha,mode=max,scope=story-api
 
   # Mirrors: build-story-api-monq-image (automatic on develop)
   build-story-api-monq-image:

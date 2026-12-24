@@ -6,6 +6,7 @@ import ENV from '../envServer.js'
 import monq from 'monq'
 import FormFieldTypes from '../constants/FormFieldTypes.js'
 import { emitDemoEvent } from '../helpers/workspaceEvents.js'
+import { attachLeadToSession } from '../helpers/analytics/visits.js'
 
 import logger from '../helpers/logger.js'
 
@@ -164,14 +165,19 @@ const handler = function (req, res) {
 
       return newLead.save()
     })
-    .then((newLeadDoc) => {
+    .then(async (newLeadDoc) => {
       // if(!ENV.PROCESS_DEMO_ACTIVITY_EVENTS) {
       //   return newLeadDoc
       // }
 
+      // Ties the visit to the lead (account from the email, engagement score), so demo.lead carries the
+      // session's utm / referrer / page and the score to webhooks and the CRM. Never throws.
+      const sessionDoc = await attachLeadToSession(Models, newLeadDoc, livedemoSessionId)
+
       if (newLeadDoc.storyId) {
 
-        emitDemoEvent(Models, newLeadDoc.storyId, 'demo.lead', { lead: newLeadDoc })
+        const lead = sessionDoc ? { ...newLeadDoc.toObject(), engagementScore: sessionDoc.engagementScore } : newLeadDoc
+        emitDemoEvent(Models, newLeadDoc.storyId, 'demo.lead', { lead, session: sessionDoc || undefined })
       }
       
       // Enqueue lead-collection-event

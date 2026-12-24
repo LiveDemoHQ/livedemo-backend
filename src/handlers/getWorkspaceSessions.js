@@ -3,6 +3,8 @@ import ResponseCodes from '../constants/ResponseCodes.js'
 import moment from 'moment'
 import mongoose from 'mongoose';
 import logger from '../helpers/logger.js'
+import { attributionFilter } from '../helpers/analytics/attribution.js'
+import { progressOf } from '../helpers/analytics/progress.js'
 
 const { ObjectId } = mongoose.Types;
 const VIEW_TYPES = {
@@ -32,6 +34,8 @@ const handler = function (req, res) {
 
   let startTimestamp = moment().subtract(subtractDays, 'day').valueOf()
   let endTimestamp = moment().valueOf()
+  // ?channel=&utm_source=&utm_medium=&utm_campaign=&referrerHost=&pageHost=&linkId=&accountDomain= (strings only)
+  const attribution = attributionFilter(req.query)
 
 
 
@@ -54,7 +58,8 @@ const handler = function (req, res) {
         {
           $match: {
             workspaceId: new ObjectId(workspaceId),
-            startTimestamp: { $gte: startTimestamp, $lte: endTimestamp }, type: { $ne: 'agent' }, agentSessionId: null
+            startTimestamp: { $gte: startTimestamp, $lte: endTimestamp }, type: { $ne: 'agent' }, agentSessionId: null,
+            ...attribution
           }
         },
         {
@@ -75,7 +80,8 @@ const handler = function (req, res) {
         {
           $match: {
             workspaceId: new ObjectId(workspaceId),
-            startTimestamp: { $gte: startTimestamp, $lte: endTimestamp }, type: { $ne: 'agent' }, agentSessionId: null
+            startTimestamp: { $gte: startTimestamp, $lte: endTimestamp }, type: { $ne: 'agent' }, agentSessionId: null,
+            ...attribution
           }
         },
         {
@@ -119,9 +125,10 @@ const handler = function (req, res) {
         { 
           workspaceId: workspaceId, 
           startTimestamp: { $gte: startTimestamp, $lte: endTimestamp }, type: { $ne: 'agent' }, agentSessionId: null,
+          ...attribution,
           storyId: { $in: paginatedStoryIds }
         },
-        '_id storyId workspaceId startTimestamp endTimestamp eventsClickCount createdAt duration  stepsCount didPlay didComplete dropOffStep clientIpData.ip clientIpData.country clientIpData.city clientIpData.region clientIpData.flag')
+        '_id storyId workspaceId startTimestamp endTimestamp eventsClickCount createdAt duration  stepsCount didPlay didComplete dropOffStep clientIpData.ip clientIpData.country clientIpData.city clientIpData.region clientIpData.flag maxStepIndex ctaClicks engagementScore visitNumber channel utm referrerHost pageHost linkId linkName account leadId')
         .populate('storyId', 'name')
         .sort({ startTimestamp: -1 })
         .lean()
@@ -185,6 +192,14 @@ const handler = function (req, res) {
           completionRate = (didCompleteSum / storySessions.length) * 100
         }
 
+        // Share of sessions that reached 75% of the demo (furthest step), and the average engagement score
+        let reached75Rate = 0
+        let avgEngagementScore = 0
+        if (storySessions.length > 0) {
+          reached75Rate = (storySessions.filter(session => progressOf(session) >= 0.75).length / storySessions.length) * 100
+          avgEngagementScore = Math.round(storySessions.reduce((sum, session) => sum + (session.engagementScore || 0), 0) / storySessions.length)
+        }
+
         // Get the latest startTimestamp for this storyDoc's sessions (or 0 if none)
         const latestStartTimestamp = storySessions.length > 0
           ? storySessions[0].startTimestamp || 0
@@ -232,6 +247,8 @@ const handler = function (req, res) {
           timeSpent,
           engagementRate,
           completionRate,
+          reached75Rate,
+          avgEngagementScore,
           leads: leadsCount,
           views: views,
           uniqueUsers: uniqueUsers,

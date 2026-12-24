@@ -768,6 +768,15 @@ function mapIpWhoOrgResponse(payload) {
             utc: tz.utc,
             current_time: tz.current_time,
         },
+        // Network owner. A corporate block (connection_type "Corporate") names the visitor's company,
+        // see helpers/analytics/accounts.js accountFromIp(). Additive: the legacy fields above are unchanged.
+        connection: data?.connection ? {
+            asn: data.connection.asn_number,
+            org: data.connection.org || data.connection.asn_org,
+            isp: data.connection.isp,
+            domain: data.connection.domain,
+            connection_type: data.connection.connection_type,
+        } : undefined,
     }
 }
 

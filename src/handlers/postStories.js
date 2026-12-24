@@ -39,7 +39,7 @@ const handler = function (req, res) {
         })
         .then(() => {
             if (requestBody.storyId) {
-                return Models.Story.findOne({_id: requestBody.storyId, workspaceId: requestBody.workspaceId, userId: authUserDoc.id || authUserDoc._id, status: StoryStatuses.UPLOADING})
+                return Models.Story.findOne({_id: requestBody.storyId, workspaceId: requestBody.workspaceId, userId: authUserDoc._id || authUserDoc.id, status: StoryStatuses.UPLOADING})
                     .then((foundStory) => {
                         if(!foundStory) {
                             throw new Error('Story not found')
@@ -96,7 +96,7 @@ const handler = function (req, res) {
                         _id: storyId,
                         name,
                         workspaceId,
-                        userId: authUserDoc.id,
+                        userId: authUserDoc._id || authUserDoc.id,
                         filePath,
                         status: StoryStatuses.UPLOADING,
                         screens: [],
@@ -112,7 +112,7 @@ const handler = function (req, res) {
                         return Models.Story.findOneAndUpdate({
                             _id: storyId,
                             workspaceId: requestBody.workspaceId,
-                            userId: authUserDoc.id || authUserDoc._id,
+                            userId: authUserDoc._id || authUserDoc.id,
                             status: StoryStatuses.UPLOADING
                         }, storyUpdate, { new: true })
                     }

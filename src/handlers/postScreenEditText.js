@@ -2,6 +2,9 @@ import helpers from '../helpers/livedemoHelpers.js'
 import postScreenEditTextValidator from '../helpers/validators/stories/screens/postScreenEditTextValidator.js'
 import ResponseCodes from '../constants/ResponseCodes.js'
 import { editRrwebScreenNode } from '../helpers/editRrwebScreenText.js'
+import { setElementRedaction, nodesAreRedacted, withChainLock, chainIdOf } from '../helpers/redaction/redactionService.js'
+import { isFillerText } from '../helpers/redaction/filler.js'
+import { httpError } from '../helpers/agent/http.js'
 import short from 'short-uuid'
 import ENV from '../envServer.js'
 
@@ -144,21 +147,59 @@ const handler = function (req, res) {
       }
 
       const imageData = requestBody.imageData || (req.body && req.body.imageData) || ''
-      const hasStyle = requestBody.color != null || requestBody.backgroundColor != null || requestBody.hidden != null || requestBody.blurred != null
+      const hasColors = requestBody.color != null || requestBody.backgroundColor != null
       const hasImage = typeof imageData === 'string' && imageData.indexOf('data:') === 0
       const hasText = requestBody.text != null
       const parsedTextNodeId = requestBody.textNodeId != null ? parseInt(requestBody.textNodeId, 10) : null
       const parsedElementNodeId = requestBody.elementNodeId != null ? parseInt(requestBody.elementNodeId, 10) : null
+      const elementId = Number.isFinite(parsedElementNodeId) ? parsedElementNodeId : nodeId
+      const chainId = chainIdOf(screenDoc)
+
+      // Blur / hide replace the element's text, input values and images in the
+      // recording itself (helpers/redaction). CSS alone left them readable in DevTools.
+      let redaction = null
+      if (requestBody.blurred != null || requestBody.hidden != null) {
+        redaction = await setElementRedaction({
+          Models,
+          screenDoc,
+          elementNodeId: elementId,
+          blurred: requestBody.blurred,
+          hidden: requestBody.hidden,
+          userId: authUserDoc && authUserDoc._id,
+        })
+      }
+
+      let text = hasText ? requestBody.text : undefined
+      if (hasText) {
+        const textTargets = [parsedTextNodeId, parsedElementNodeId, nodeId].filter(Number.isFinite)
+        if (await nodesAreRedacted({ Models, screenDoc, nodeIds: textTargets })) {
+          // Editors send the text field back with every save; for a blurred
+          // element that is the filler. Real edits need the blur off first.
+          if (!isFillerText(text)) {
+            httpError(ResponseCodes['409_CONFLICT'], 'This text is blurred. Turn off blur before editing it.')
+          }
+          text = undefined
+        } else if (redaction && redaction.status === 'restored' && isFillerText(text)) {
+          // Un-blurred in this request: keep the restored text, not the filler the editor showed
+          text = undefined
+        }
+      }
+
+      const doText = text != null
+      if (!doText && !hasColors && !hasImage) {
+        return { redaction }
+      }
 
       // Old clients send selector = text-node id and only `text`.
-      if (hasText && !hasStyle && !hasImage && requestBody.textNodeId == null && requestBody.elementNodeId == null) {
-        return editRrwebScreenNode({
+      if (doText && !hasColors && !hasImage && requestBody.textNodeId == null && requestBody.elementNodeId == null) {
+        await withChainLock(chainId, () => editRrwebScreenNode({
           Models,
           screenDoc,
           nodeId,
           textNodeId: nodeId,
-          text: requestBody.text,
-        })
+          text,
+        }))
+        return { redaction }
       }
 
       const styleUpdates = {}
@@ -167,18 +208,6 @@ const handler = function (req, res) {
       }
       if (requestBody.backgroundColor != null) {
         styleUpdates['background-color'] = requestBody.backgroundColor
-      }
-      if (requestBody.hidden === true) {
-        styleUpdates.visibility = 'hidden'
-      }
-      if (requestBody.hidden === false) {
-        styleUpdates.visibility = ''
-      }
-      if (requestBody.blurred === true) {
-        styleUpdates.filter = 'blur(8px)'
-      }
-      if (requestBody.blurred === false) {
-        styleUpdates.filter = ''
       }
 
       const attributes = {}
@@ -199,18 +228,19 @@ const handler = function (req, res) {
         }
       }
 
-      return editRrwebScreenNode({
+      await withChainLock(chainId, () => editRrwebScreenNode({
         Models,
         screenDoc,
         nodeId,
-        elementNodeId: Number.isFinite(parsedElementNodeId) ? parsedElementNodeId : nodeId,
+        elementNodeId: elementId,
         textNodeId: Number.isFinite(parsedTextNodeId) ? parsedTextNodeId : null,
-        text: hasText ? requestBody.text : undefined,
+        text: doText ? text : undefined,
         attributes: Object.keys(attributes).length ? attributes : null,
         styleUpdates: Object.keys(styleUpdates).length ? styleUpdates : null,
-      })
+      }))
+      return { redaction }
     })
-    .then(() => {
+    .then((result) => {
 
       const resultResponse = {
         statusCode: ResponseCodes['200_OK'],
@@ -225,7 +255,7 @@ const handler = function (req, res) {
 
       res.set(resultResponse.headers)
       res.status(resultResponse.statusCode)
-      res.send(JSON.stringify({}))
+      res.send(JSON.stringify(result && result.redaction ? { redaction: result.redaction } : {}))
     })
     .catch((error) => {
       logger.error(error, { eventName: 'POST_SCREEN_EDIT_TEXT_FAILED' })

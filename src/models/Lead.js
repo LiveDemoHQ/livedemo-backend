@@ -20,6 +20,14 @@ const Lead = new mongoose.Schema({
     qualified: { type: Boolean },
     meetingBookedAt: { type: Date },
     hubspotContactId: { type: String },
+    marketoLeadId: { type: String },
+    // Best engagement score (0-100) of this lead's demo sessions, pushed to Marketo / HubSpot (helpers/analytics/engagementSync.js)
+    engagementScore: { type: Number },
+    // Company from a business email (helpers/analytics/accounts.js); free-mail leads have none
+    account: {
+      domain: { type: String },
+      name: { type: String }
+    },
     // Mixed: shortText/selector strings, checkbox booleans, any future field types
     data: { type: mongoose.Schema.Types.Mixed, default: {} }
   }, options

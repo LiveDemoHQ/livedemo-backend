@@ -28,6 +28,10 @@ const captureStoryRevision = (scope, actionLabel, { fullScreens = false } = {}) 
           if (res.statusCode >= 200 && res.statusCode < 300) {
             recordRevision(Models, { ...payload, actionLabel })
               .catch(err => logger.error('storyRevision record failed', { eventName: 'STORYREVISION_RECORD_FAILED', err: err }))
+            // "Last updated" for the demo library and cards: screen/step edits don't touch
+            // the Story doc, so bump editedAt (and with it updatedAt) here
+            Models.Story.updateOne({ _id: payload.storyId, workspaceId: payload.workspaceId }, { $set: { editedAt: new Date() } })
+              .catch(err => logger.error('story editedAt update failed', { eventName: 'STORY_EDITED_AT_FAILED', err: err }))
           }
         })
       }

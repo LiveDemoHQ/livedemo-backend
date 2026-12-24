@@ -41,14 +41,11 @@ if (process.env.OTEL_SDK_DISABLED === 'false') {
     // The loader runs on its own thread: wait until it knows every hooked module before the app starts importing
     await waitForAllMessagesAcknowledged()
 
-    // Flush buffered logs/metrics before the pod goes away; never hold shutdown longer than the timeout
-    process.once('SIGTERM', () => {
-
-        const timer = setTimeout(() => process.exit(0), SHUTDOWN_TIMEOUT_MS)
-        sdk.shutdown().finally(() => {
-
-            clearTimeout(timer)
-            process.exit(0)
-        })
-    })
+    // Flush buffered logs/metrics before the pod goes away; never hold shutdown longer than the timeout.
+    // No SIGTERM handler here: server.js drains requests first and calls this as its last step,
+    // otherwise a process.exit() from here would cut in-flight requests.
+    globalThis.shutdownTelemetry = () => Promise.race([
+        sdk.shutdown().catch(() => {}),
+        new Promise((resolve) => setTimeout(resolve, SHUTDOWN_TIMEOUT_MS))
+    ])
 }

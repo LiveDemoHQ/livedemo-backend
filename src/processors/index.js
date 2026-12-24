@@ -7,6 +7,9 @@ import processDemoActivityEvents from './processDemoActivityEvents.js'
 import processAgentKnowledge from './processAgentKnowledge.js'
 import processAgentSession from './processAgentSession.js'
 import processOwnClaim from './processOwnClaim.js'
+import processScreenRedaction from './processScreenRedaction.js'
+import processCrmSync from './processCrmSync.js'
+import processAnalytics from './processAnalytics.js'
 import { instrumentJob } from '../helpers/metrics.js'
 
 const configsArr = [
@@ -18,7 +21,10 @@ const configsArr = [
   processDemoActivityEvents,
   processAgentKnowledge,
   processAgentSession,
-  processOwnClaim
+  processOwnClaim,
+  processScreenRedaction,
+  processCrmSync,
+  processAnalytics
 ]
 
 

@@ -5,6 +5,8 @@ import enqueueJob from './enqueueJob.js'
 import { assertPublicUrl } from './agent/publicUrl.js'
 import { flattenFields } from './agent/qualification.js'
 import { open } from './secretBox.js'
+import { enqueueCrmSync } from './crmSync.js'
+import { progressOf } from './analytics/progress.js'
 
 import logger from './logger.js'
 
@@ -72,12 +74,25 @@ export function demoPayload({ story, session, lead }) {
         session: session ? {
             id: String(session._id),
             stepsCount: session.stepsCount || 0,
-            country: (session.clientIpData && session.clientIpData.country) || ''
+            country: (session.clientIpData && session.clientIpData.country) || '',
+            // Read by the CRM sync (helpers/marketo.js leadSourceValues) and passed through to webhooks
+            utm: session.utm || {},
+            referrer: session.referrer || '',
+            ...(session.crmRef && session.crmRef.system && session.crmRef.id ? { crmRef: { system: session.crmRef.system, id: session.crmRef.id } } : {}),
+            // Reporting fields (helpers/analytics/*): where the demo was watched, channel, link, progress, score, company
+            pageUrl: session.pageUrl || '',
+            channel: session.channel || '',
+            linkName: session.linkName || '',
+            progress: Math.round(progressOf(session) * 100),
+            engagementScore: session.engagementScore || 0,
+            visitNumber: session.visitNumber || 1,
+            account: session.account && session.account.domain ? { domain: session.account.domain, name: session.account.name || '' } : null
         } : null,
         lead: lead ? {
             id: String(lead._id),
             name: (lead.data && lead.data.name) || '',
-            email: (lead.data && lead.data.email) || ''
+            email: (lead.data && lead.data.email) || '',
+            ...(Number.isFinite(lead.engagementScore) ? { engagementScore: lead.engagementScore } : {})
         } : null
     }
 }
@@ -160,10 +175,11 @@ export async function emitWorkspaceEvent(Models, workspaceId, event, data) {
     const hooks = await Models.WorkspaceWebhook.find({ workspaceId, enabled: true, events: event }).select('_id').lean()
     const createdAt = new Date().toISOString()
     const id = `evt_${crypto.randomBytes(12).toString('hex')}`
-    await Promise.all(hooks.map(hook => enqueueJob('agent-session', 'deliverWebhook', {
-        hookId: String(hook._id),
-        event: { id, type: event, createdAt, workspaceId: String(workspaceId), data }
-    }, RETRY)))
+    const payload = { id, type: event, createdAt, workspaceId: String(workspaceId), data }
+    await Promise.all([
+        ...hooks.map(hook => enqueueJob('agent-session', 'deliverWebhook', { hookId: String(hook._id), event: payload }, RETRY)),
+        enqueueCrmSync(Models, workspaceId, payload)
+    ])
 }
 
 // Never throws: event fan-out must not break the request that triggered it

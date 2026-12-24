@@ -6,6 +6,7 @@ import moment from "moment"
 import monq from 'monq'
 import isAnalyticsExcludedIp from '../helpers/isAnalyticsExcludedIp.js'
 import { emitDemoEvent } from '../helpers/workspaceEvents.js'
+import { enrichNewSession } from '../helpers/analytics/visits.js'
 
 import logger from '../helpers/logger.js'
 
@@ -59,15 +60,20 @@ const handler = function (req, res) {
       isExcluded = excluded
       if(clientIp && !isExcluded) {
 
-        return helpers.getClientIpData(clientIp)
+        // A failed lookup (rate limit, private IP) must not lose the visit: record it without geo
+        return helpers.getClientIpData(clientIp).catch((err) => {
+          logger.error('IP lookup failed', { eventName: 'POST_STORY_SESSION_IP_LOOKUP_FAILED', err: err.message })
+          return { ip: clientIp }
+        })
       }
     })
-    .then((clientIpData) => {
+    .then(async (clientIpData) => {
       // No session = the demo bundle does not start recording
       if(isExcluded) {
 
         return null
       }
+      clientIpData = clientIpData || {}
 
       let sessionObj = {
         storyId: storyId,
@@ -87,6 +93,7 @@ const handler = function (req, res) {
           calling_code: clientIpData.calling_code,
           flag: clientIpData.flag,
           timezone: clientIpData.timezone,
+          connection: clientIpData.connection, // org / domain / type: a corporate block names the account
         },
         startTimestamp: moment().valueOf()
       }
@@ -94,6 +101,23 @@ const handler = function (req, res) {
       if(requestBody.stepsCount) {
         sessionObj.stepsCount = requestBody.stepsCount
       }
+      if (requestBody.utm && Object.keys(requestBody.utm).length) {
+        sessionObj.utm = requestBody.utm
+      }
+      if (requestBody.crmRef) {
+        sessionObj.crmRef = requestBody.crmRef
+      }
+      if (requestBody.referrer) {
+        sessionObj.referrer = requestBody.referrer
+      }
+      // Cleans utm / referrer / page URL, resolves the personalized link, channel, visitor, account, score
+      await enrichNewSession(Models, sessionObj, {
+        body: requestBody,
+        workspaceId,
+        storyId,
+        ip: clientIp,
+        userAgent: req.headers['user-agent']
+      })
 
       if (requestBody.agentSessionId) {
         // Only link a visit that belongs to this workspace. A bad id still records, unlinked.
@@ -166,7 +190,8 @@ const handler = function (req, res) {
 
       res.set(resultResponse.headers)
       res.status(resultResponse.statusCode)
-      res.send(JSON.stringify(sessionDoc || { recordingDisabled: true }))
+      // The visitor's player only needs the id; account / lead / visitor fields are the workspace's business
+      res.send(JSON.stringify(sessionDoc ? { _id: sessionDoc._id } : { recordingDisabled: true }))
     })
     .catch((error) => {
       logger.error(error, {

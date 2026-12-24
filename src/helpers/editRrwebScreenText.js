@@ -637,4 +637,7 @@ export {
   mergeStyleString,
   findFirstTextNodeId,
   upsertTextMutationAt,
+  loadChain,
+  readEventsJson,
+  writeEventsJson,
 }

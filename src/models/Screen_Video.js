@@ -1,5 +1,6 @@
 import mongoose from 'mongoose'
 import ZoomSpanVideoSchema from './ZoomSpanVideo.js'
+import { redactionFields } from './RedactionRegion.js'
 
 const options = {
   strict: true,
@@ -19,6 +20,7 @@ const ScreenVideo = new mongoose.Schema({
     zoomSpans: [
       ZoomSpanVideoSchema
     ],
+    ...redactionFields,
 }, options
 )
 
