@@ -2,7 +2,7 @@ import Joi from '@hapi/joi'
 
 function validateBody(body) {
     const schema = Joi.object().keys({
-        url: Joi.string().uri().required(),
+        url: Joi.string().uri({ scheme: ['http', 'https'] }).required(),
         browserSessionId: Joi.string().optional().allow(''),
         demoType: Joi.string().valid('storydemo', 'agent').default('storydemo'),
     })

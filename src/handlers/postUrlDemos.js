@@ -4,6 +4,7 @@ import monq from 'monq'
 import LambdaRateLimiter from 'lambda-rate-limiter'
 import helpers from '../helpers/livedemoHelpers.js'
 import postUrlDemosValidator from '../helpers/validators/urlDemos/postUrlDemosValidator.js'
+import { assertPublicUrl } from '../helpers/agent/publicUrl.js'
 import { cloneUrlDemoWithStoryForUser } from '../helpers/cloneUrlDemoStoriesForUser.js'
 import newestWorkspaceIdForUser from '../helpers/newestWorkspaceIdForUser.js'
 import mongoose from 'mongoose';
@@ -80,7 +81,17 @@ const handler = function (req, res) {
         .then(() => tryGetAuthUser(req, Models))
         .then((userDoc) => {
             const validated = helpers.validateBody(req.body, postUrlDemosValidator)
-            return { url: validated.value.url, demoType: validated.value.demoType, userDoc, userId: userDoc?._id?.toString() || null }
+            // Playwright fetches this URL from inside the cluster, so file://, data: and private hosts must never be stored
+            return assertPublicUrl(validated.value.url)
+                .then(() => {
+                    return { url: validated.value.url, demoType: validated.value.demoType, userDoc, userId: userDoc?._id?.toString() || null }
+                })
+                .catch((err) => {
+                    res.set(CORS_HEADERS)
+                    res.status(ResponseCodes['400_BAD_REQUEST'])
+                    res.send(JSON.stringify({ error: err.message }))
+                    throw Object.assign(new Error(err.message), { handled: true })
+                })
         })
         .then(({ url, demoType, userDoc, userId }) => {
 
@@ -180,6 +191,13 @@ const handler = function (req, res) {
         })
         .catch((error) => {
             if (error.handled) return
+
+            if (error.resultResponse) {
+                res.set(CORS_HEADERS)
+                res.status(error.resultResponse.statusCode)
+                res.send(error.resultResponse.body)
+                return
+            }
 
             logger.error('[postUrlDemos]', { eventName: 'POST_URL_DEMOS_FAILED', err: error })
 
