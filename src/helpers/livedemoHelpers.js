@@ -431,6 +431,8 @@ function uploadImage(imageData, imageName) {
         Key: 'story-images/' + imageName,
         Body: buf,
         ACL: 'public-read',
+        // Image keys are random (uuid / recording key), so the bytes behind a URL never change
+        CacheControl: 'public, max-age=31536000, immutable',
         ContentEncoding: 'base64',
         ContentType: 'image/png'
     }
@@ -474,6 +476,8 @@ function uploadBufferImage(imageBuff, mimeType, imageName) {
         Key: 'story-images/' + imageName,
         Body: imageBuff,
         ACL: 'public-read',
+        // Image keys are random (uuid / recording key), so the bytes behind a URL never change
+        CacheControl: 'public, max-age=31536000, immutable',
         ContentType: mimeType
     }
 
@@ -558,6 +562,8 @@ function uploadScreenImage(imageBuff, mimeType, imageName) {
         Key: 'screen-images/' + imageName,
         Body: imageBuff,
         ACL: 'public-read',
+        // Image keys are random (uuid / recording key), so the bytes behind a URL never change
+        CacheControl: 'public, max-age=31536000, immutable',
         ContentType: mimeType
     }
 

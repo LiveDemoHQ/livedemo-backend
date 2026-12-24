@@ -430,6 +430,8 @@ function uploadImage(imageData, imageName) {
     Key: 'flix-images/' + imageName + '.png',
     Body: buf,
     ACL: 'public-read',
+    // Image keys are random (uuid / recording key), so the bytes behind a URL never change
+    CacheControl: 'public, max-age=31536000, immutable',
     ContentEncoding: 'base64',
     ContentType: 'image/png'
   }
@@ -763,6 +765,8 @@ function uploadImageBuffer(buffer, imageName, contentType = 'image/jpeg', extens
     Key: 'flix-images/' + imageName + '.' + extension,
     Body: buffer,
     ACL: 'public-read',
+    // Image keys are random (uuid / recording key), so the bytes behind a URL never change
+    CacheControl: 'public, max-age=31536000, immutable',
     ContentType: contentType
   }
 
