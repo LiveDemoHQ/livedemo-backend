@@ -2,12 +2,13 @@ import mongoose from 'mongoose'
 import helpers from '../helpers/livedemoHelpers.js'
 import ResponseCodes from '../constants/ResponseCodes.js'
 import { sendJson, sendError, httpError, CORS_HEADERS } from '../helpers/agent/http.js'
-import { CHANNELS } from '../helpers/analytics/attribution.js'
+import { CHANNELS, attributionFilter } from '../helpers/analytics/attribution.js'
 import { rangeFor, demoSessionsMatch, PROGRESS_EXPR, REACHED_75_EXPR, isObjectId } from '../helpers/analytics/queries.js'
 import { storySteps, computeFunnel } from '../helpers/analytics/funnel.js'
 import { progressOf, furthestStep } from '../helpers/analytics/progress.js'
 import { accountFromEmail, formCompany, registrableDomain } from '../helpers/analytics/accounts.js'
 import { toCsv } from '../helpers/analytics/csv.js'
+import { pageOf, slicePage, sortOf, sortRows } from '../helpers/analytics/paging.js'
 import { digestSettingsOf, RECIPIENTS, sendDigest, readDigestToken } from '../helpers/analytics/digest.js'
 
 // /workspaces/:workspaceId/analytics/* — demo reporting beyond the Sessions table:
@@ -68,15 +69,11 @@ const attribution = wrap(async (req, res) => {
             }
         },
         { $sort: { sessions: -1 } },
-        { $limit: 100 }
+        { $limit: 5000 }
     ]).allowDiskUse(true)
 
     const total = rows.reduce((sum, row) => sum + row.sessions, 0)
-    sendJson(res, {
-        dimension,
-        viewType: req.query.viewType || '30D',
-        total,
-        rows: rows.map(row => ({
+    const list = rows.map(row => ({
             key: row._id === null || row._id === '' ? '(none)' : String(row._id),
             label: dimension === 'channel' ? (CHANNELS[row._id] || String(row._id)) : (row._id ? String(row._id) : '(none)'),
             sessions: row.sessions,
@@ -87,6 +84,12 @@ const attribution = wrap(async (req, res) => {
             leads: countIds(row.leads),
             avgScore: row.sessions ? Math.round(row.scoreSum / row.sessions) : 0
         }))
+    const sort = sortOf(req.query, ['sessions', 'reached75Rate', 'completionRate', 'leads', 'avgScore', 'visitors'], 'sessions')
+    sendJson(res, {
+        dimension,
+        viewType: req.query.viewType || '30D',
+        total,
+        ...slicePage(sortRows(list, sort), pageOf(req.query, { size: 8 }))
     })
 })
 
@@ -111,6 +114,7 @@ const filters = wrap(async (req, res) => {
                 utm_medium: top('utm.utm_medium'),
                 utm_campaign: top('utm.utm_campaign'),
                 referrerHost: top('referrerHost'),
+                country: top('clientIpData.country', 250),
                 pageHost: top('pageHost'),
                 linkId: [
                     { $match: { linkId: { $type: 'string' } } },
@@ -198,7 +202,7 @@ const accounts = wrap(async (req, res) => {
             }
         },
         { $sort: { topScore: -1, lastSeen: -1 } },
-        { $limit: 300 }
+        { $limit: 5000 }
     ]).allowDiskUse(true)
 
     const byDomain = new Map(rows.map(row => [row._id, {
@@ -220,7 +224,7 @@ const accounts = wrap(async (req, res) => {
 
     // Leads in the period with a business email (agent leads too), even without a demo visit in range.
     // Attribution filters describe demo visits, so leads only join an unfiltered view.
-    const filtered = Object.keys(req.query).some(key => key !== 'viewType' && req.query[key])
+    const filtered = Object.keys(attributionFilter(req.query)).length > 0
     if (!filtered) {
         const leads = await Models.Lead.find({ workspaceId, createdAt: { $gte: new Date(range.start) } })
             .select('data createdAt engagementScore')
@@ -278,7 +282,8 @@ const accounts = wrap(async (req, res) => {
             isNew: !seenBefore.has(rest.domain),
             lastDemo: lastStoryId ? (storyNames.get(lastStoryId) || '') : ''
         }))
-        .sort((a, b) => (b.topScore - a.topScore) || (b.lastSeen - a.lastSeen))
+        .sort((a, b) => (b.lastSeen - a.lastSeen))
+    const sort = sortOf(req.query, ['topScore', 'sessions', 'lastSeen', 'leads', 'name', 'avgProgress', 'demos'], 'topScore')
 
     sendJson(res, {
         viewType,
@@ -288,7 +293,7 @@ const accounts = wrap(async (req, res) => {
             withLeads: out.filter(a => a.leads).length,
             hot: out.filter(a => a.topScore >= 70).length
         },
-        accounts: out
+        ...slicePage(sortRows([...out], sort), pageOf(req.query, { size: 25 }))
     })
 })
 
@@ -311,7 +316,7 @@ const accountTimeline = wrap(async (req, res) => {
     })
         .select('storyId startTimestamp duration stepsCount maxStepIndex dropOffStep didComplete engagementScore channel utm referrerHost pageHost linkName visitNumber leadId account clientIpData.country clientIpData.city')
         .sort({ startTimestamp: -1 })
-        .limit(300)
+        .limit(2000)
         .populate('storyId', 'name')
         .lean()
 
@@ -329,7 +334,7 @@ const accountTimeline = wrap(async (req, res) => {
         .populate('storyId', 'name')
         .populate('agentId', 'name')
         .sort({ createdAt: -1 })
-        .limit(200)
+        .limit(500)
         .lean()
 
     const name = (sessions.find(s => s.account && s.account.name) || {}).account?.name
@@ -372,7 +377,7 @@ const accountTimeline = wrap(async (req, res) => {
         visits: visits.length,
         leads: leadEvents.length,
         topScore: Math.max(0, ...visits.map(v => v.score), ...leadEvents.map(l => l.score)),
-        timeline: [...visits, ...leadEvents].sort((a, b) => b.at - a.at)
+        ...slicePage([...visits, ...leadEvents].sort((a, b) => b.at - a.at), pageOf(req.query, { size: 20 }))
     })
 })
 

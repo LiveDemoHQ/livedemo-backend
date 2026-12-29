@@ -69,6 +69,7 @@ import getStorySessionEventsHandler from './handlers/getStorySessionEvents.js'
 import getWorkspaceSessionsHandler from './handlers/getWorkspaceSessions.js'
 import getWorkspaceLeadsHandler from './handlers/getWorkspaceLeads.js'
 import analytics from './handlers/analytics.js'
+import analyticsLists from './handlers/analyticsLists.js'
 import patchScreenPopupsHandler from './handlers/patchScreenPopups.js'
 
 import getStorySessionsHandler from './handlers/getStorySessions.js'
@@ -560,6 +561,12 @@ app.get('/workspaces/:workspaceId/sessions', [setupMongo], getWorkspaceSessionsH
 app.get('/workspaces/:workspaceId/leads', [setupMongo], getWorkspaceLeadsHandler)
 
 // Demo reporting (handlers/analytics.js): attribution, funnel, accounts, CSV, weekly digest settings
+app.get('/workspaces/:workspaceId/analytics/demos', [setupMongo], analyticsLists.demos)
+app.get('/workspaces/:workspaceId/analytics/sessions', [setupMongo], analyticsLists.sessions)
+app.get('/workspaces/:workspaceId/analytics/leads', [setupMongo], analyticsLists.leads)
+app.get('/workspaces/:workspaceId/analytics/leads.csv', [setupMongo], analyticsLists.leadsCsv)
+app.get('/workspaces/:workspaceId/analytics/agents', [setupMongo], analyticsLists.agents)
+app.get('/workspaces/:workspaceId/analytics/agents/:agentId/sessions', [setupMongo], analyticsLists.agentSessions)
 app.get('/workspaces/:workspaceId/analytics/attribution', [setupMongo], analytics.attribution)
 app.get('/workspaces/:workspaceId/analytics/filters', [setupMongo], analytics.filters)
 app.get('/workspaces/:workspaceId/analytics/stories/:storyId/funnel', [setupMongo], analytics.funnel)

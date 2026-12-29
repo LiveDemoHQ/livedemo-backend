@@ -127,7 +127,8 @@ export const FILTER_FIELDS = {
     referrerHost: 'referrerHost',
     pageHost: 'pageHost',
     linkId: 'linkId',
-    accountDomain: 'account.domain'
+    accountDomain: 'account.domain',
+    country: 'clientIpData.country'
 }
 
 export function attributionFilter(query = {}) {

@@ -19,6 +19,7 @@ import {
 import { ownablePreviewCount } from '../helpers/own/cloneForClaim.js'
 import putOwnableValidator from '../helpers/validators/ownable/putOwnableValidator.js'
 import postOwnClaimValidator from '../helpers/validators/ownable/postOwnClaimValidator.js'
+import { pageOf, slicePage } from '../helpers/analytics/paging.js'
 
 // "Make it yours" (OWNABLE_DEMOS_TECH_DESIGN.md §4).
 // Author (auth + workspace member):
@@ -37,7 +38,7 @@ const userLimiter = LambdaRateLimiter({ interval: 60 * 60 * 1000, uniqueTokenPer
 const POLL_INTERVAL_MS = 1000
 const POLL_TIMEOUT_MS = 20000
 const MAX_CTA_LABEL = 40
-const VIEW_DAYS = { '48H': 2, '7D': 7, '30D': 30 }
+const VIEW_DAYS = { '48H': 2, '7D': 7, '30D': 30, '90D': 90, '365D': 365 }
 
 const wrap = fn => (req, res) => fn(req, res).catch(error => sendError(res, error))
 const bad = message => httpError(ResponseCodes['400_BAD_REQUEST'], message)
@@ -306,16 +307,18 @@ const getAnalytics = wrap(async (req, res) => {
     const durations = []
     const series = new Map()
     const bucketFormat = viewType === '48H' ? 'YYYY-MM-DD HH:00' : 'YYYY-MM-DD'
-    const bucketUnit = viewType === '48H' ? 'hour' : 'day'
+    // Weekly buckets for the long ranges
+    const bucketUnit = viewType === '48H' ? 'hour' : VIEW_DAYS[viewType] > 31 ? 'isoWeek' : 'day'
+    const bucketStep = bucketUnit === 'isoWeek' ? 'week' : bucketUnit
     // Empty buckets too, so the chart's x axis is continuous
-    for (let t = moment(since).startOf(bucketUnit); t.isSameOrBefore(moment()); t.add(1, bucketUnit)) {
+    for (let t = moment(since).startOf(bucketUnit); t.isSameOrBefore(moment()); t.add(1, bucketStep)) {
 
         const key = t.format(bucketFormat)
         series.set(key, { date: key, clicks: 0, completed: 0 })
     }
     for (const claim of claims) {
         const row = sources.get(String(claim.sourceId))
-        const bucketKey = moment(claim.createdAt).format(bucketFormat)
+        const bucketKey = moment(claim.createdAt).startOf(bucketUnit).format(bucketFormat)
         const bucket = series.get(bucketKey) || { date: bucketKey, clicks: 0, completed: 0 }
         bucket.clicks += 1
         if (claim.status === 'completed') bucket.completed += 1
@@ -335,6 +338,8 @@ const getAnalytics = wrap(async (req, res) => {
     const sum = key => rows.reduce((total, row) => total + row[key], 0)
     const clicks = claims.length
     const completed = claims.filter(c => c.status === 'completed').length
+    const sourcesPage = slicePage(rows.sort((a, b) => b.clicks - a.clicks), pageOf(req.query, { size: 10, prefix: 'sources' }))
+    const recentPage = slicePage(claims, pageOf(req.query, { size: 10, prefix: 'recent' }))
 
     sendJson(res, {
         viewType,
@@ -349,8 +354,10 @@ const getAnalytics = wrap(async (req, res) => {
             activeTemplates: rows.filter(row => row.enabled && row.isPublished).length
         },
         series: [...series.values()].sort((a, b) => a.date.localeCompare(b.date)),
-        sources: rows.sort((a, b) => b.clicks - a.clicks),
-        recent: claims.slice(0, 50).map(claim => ({
+        sources: sourcesPage.rows,
+        sourcesMeta: sourcesPage.meta,
+        recentMeta: recentPage.meta,
+        recent: recentPage.rows.map(claim => ({
             _id: claim._id,
             kind: claim.sourceKind,
             sourceId: claim.sourceId,

@@ -4,7 +4,7 @@ import { attributionFilter } from './attribution.js'
 const { ObjectId } = mongoose.Types
 
 export const DAY_MS = 24 * 60 * 60 * 1000
-export const VIEW_DAYS = { '48H': 2, '7D': 7, '30D': 30, '90D': 90 }
+export const VIEW_DAYS = { '48H': 2, '7D': 7, '30D': 30, '90D': 90, '365D': 365 }
 
 // ?viewType= window, same names as /workspaces/:id/sessions. Unknown values mean 30 days.
 export function rangeFor(viewType, now = Date.now()) {

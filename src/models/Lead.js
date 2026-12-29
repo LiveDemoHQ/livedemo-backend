@@ -33,4 +33,8 @@ const Lead = new mongoose.Schema({
   }, options
 )
 
+// Analytics: leads of a period, and lead counts per demo
+Lead.index({ workspaceId: 1, createdAt: -1 })
+Lead.index({ storyId: 1 })
+
 export default  Lead
