@@ -6,6 +6,7 @@ import { sendError, httpError } from '../helpers/agent/http.js'
 import { usesAnamVoice } from '../helpers/agent/anam.js'
 import { isAvatarAvailable } from '../helpers/agent/avatarMinutes.js'
 import { allowedOrigin, frameAncestors, resolveShowBranding } from '../helpers/agent/embed.js'
+import playerBundleUrl from '../helpers/playerBundle.js'
 
 // Third-party hosts the agent bundle talks to directly (WebRTC media is not CSP-governed):
 // - Anam SDK: REST + signaling; the signaling host comes from the session, so wildcard.
@@ -97,9 +98,7 @@ const handler = async function (req, res) {
       embed,
     }
 
-    const bundleSrc = ENV.ENV === 'dev'
-      ? 'http://localhost.mine:8081/agentInjectScript.bundle.js'
-      : 'https://livedemo-cdn.s3.us-east-1.amazonaws.com/static/agentInjectScript.bundle.js'
+    const bundleSrc = playerBundleUrl('agentInjectScript.bundle.js', 8081)
 
     const title = String(agent.name || 'LiveDemo Agent').replace(/[<>&"]/g, '')
 

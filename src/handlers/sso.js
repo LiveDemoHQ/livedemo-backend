@@ -22,6 +22,7 @@ import putSsoValidator from '../helpers/validators/workspaces/sso/putSsoValidato
 import postSsoDomainValidator from '../helpers/validators/workspaces/sso/postSsoDomainValidator.js'
 import postSsoDiscoverValidator from '../helpers/validators/workspaces/sso/postSsoDiscoverValidator.js'
 import postSsoAcsValidator from '../helpers/validators/workspaces/sso/postSsoAcsValidator.js'
+import { clientIp as trustedClientIp } from '../helpers/agent/ipRateLimit.js'
 
 // Settings (workspace admin, Growth):
 //   GET    /workspaces/:workspaceId/sso                     config + SP values to paste into the IdP
@@ -190,7 +191,7 @@ const metadata = (req, res) => {
 }
 
 const discover = (req, res) => {
-    const clientIp = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket?.remoteAddress || 'unknown'
+    const clientIp = trustedClientIp(req)
     return discoverLimiter.check(10, clientIp)
         .then(() => findSsoWorkspace(req.mongo.Models, helpers.validateBody(req.body || {}, postSsoDiscoverValidator).value.email), () => {
             httpError(ResponseCodes['429_TOO_MANY_REQUESTS'], 'Too many requests')

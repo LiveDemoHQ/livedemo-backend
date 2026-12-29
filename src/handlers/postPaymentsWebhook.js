@@ -266,17 +266,23 @@ const handler = async function (req, res) {
   try {
     const stripeInstance = getStripe()
 
-    if (webhookSecret && sig) {
-      const rawBody = req.body
-      event = stripeInstance.webhooks.constructEvent(rawBody, sig, webhookSecret)
-      logger.info(`[webhook] signature verified — eventId=${event.id} type=${event.type}`, { eventName: 'POST_PAYMENTS_WEBHOOK' })
-    } else {
+    // Never trust an unsigned body. Without a secret only local dev may skip verification.
+    // Secret set: the Stripe-Signature header is required. No secret: only ENV=dev may skip.
+    const refuseUnverified = webhookSecret ? !sig : ENV.ENV !== 'dev'
+    if (refuseUnverified) {
+      throw new Error(webhookSecret ? 'Stripe-Signature header missing' : 'STRIPE_WEBHOOK_SECRET not set')
+    }
+    if (!webhookSecret || !sig) {
       const payload =
         Buffer.isBuffer(req.body) || typeof req.body === 'string'
           ? JSON.parse(req.body.toString())
           : req.body
       event = payload
-      logger.error(`[webhook] STRIPE_WEBHOOK_SECRET not set — skipping signature verification, type=${event.type}`, { eventName: 'POST_PAYMENTS_WEBHOOK_FAILED' })
+      logger.error(`[webhook] dev only: skipping signature verification, type=${event.type}`, { eventName: 'POST_PAYMENTS_WEBHOOK_FAILED' })
+    } else {
+      const rawBody = req.body
+      event = stripeInstance.webhooks.constructEvent(rawBody, sig, webhookSecret)
+      logger.info(`[webhook] signature verified — eventId=${event.id} type=${event.type}`, { eventName: 'POST_PAYMENTS_WEBHOOK' })
     }
   } catch (err) {
     logger.error(`[webhook] signature verification failed — ${err.message}`, { eventName: 'POST_PAYMENTS_WEBHOOK_FAILED' })

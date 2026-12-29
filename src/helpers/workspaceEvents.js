@@ -21,7 +21,7 @@ export const ANALYTICS_URLS = {
 }
 export const analyticsPurpose = kind => `analytics:${kind}`
 
-const RETRY = { attempts: { count: 5, delay: 30000, strategy: 'exponential' } }
+const RETRY = { attempts: { count: 5, delay: Number(process.env.WEBHOOK_RETRY_DELAY_MS) || 30000, strategy: 'exponential' } }
 
 export function recapUrl(session) {
     return session && session.recapToken ? `${ENV.STORIES_API}/recaps/${session.recapToken}` : ''

@@ -5,6 +5,7 @@ import LambdaRateLimiter from 'lambda-rate-limiter'
 import { unsubscribeSubscriber } from '../helpers/sequenzy/sequenzyClient.js'
 
 import logger from '../helpers/logger.js'
+import { clientIp as trustedClientIp } from '../helpers/agent/ipRateLimit.js'
 
 const corsHeaders = {
   'Access-Control-Max-Age': 600,
@@ -23,10 +24,7 @@ const handler = function (req, res) {
   let { Models } = req.mongo
   let requestBody = null
 
-  const clientIp =
-    (req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
-    req.socket?.remoteAddress ||
-    'unknown'
+  const clientIp = trustedClientIp(req)
 
   return Promise.resolve()
     .then(() => {

@@ -31,4 +31,20 @@ await assert.rejects(() => assertPublicUrl('data:text/html,hi'), /http or https/
 await assert.rejects(() => assertPublicUrl('view-source:file:///proc/self/environ'), /http or https/)
 await assertPublicUrl('http://93.184.216.34/')
 
+// QA allowlist: exact host names, only when ENV is dev or qa
+process.env.QA_PRIVATE_HOST_ALLOWLIST = '127.0.0.1, localhost'
+for (const env of ['prod', 'staging', '']) {
+    process.env.ENV = env
+    await assert.rejects(() => assertPublicUrl('http://127.0.0.1/'), /public host/, `closed when ENV=${env}`)
+}
+process.env.ENV = 'qa'
+await assertPublicUrl('http://127.0.0.1:4010/hooks', { httpsOnly: true })
+await assertPublicUrl('http://localhost/')
+await assert.rejects(() => assertPublicUrl('http://169.254.169.254/latest/meta-data/'), /public host/)
+await assert.rejects(() => assertPublicUrl('http://10.0.0.1/'), /public host/)
+await assert.rejects(() => assertPublicUrl('file://localhost/etc/passwd'), /http or https/)
+await assert.rejects(() => assertPublicUrl('http://93.184.216.34/', { httpsOnly: true }), /https/)
+delete process.env.QA_PRIVATE_HOST_ALLOWLIST
+await assert.rejects(() => assertPublicUrl('http://127.0.0.1/'), /public host/)
+
 console.log('publicUrl.check ok')

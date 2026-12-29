@@ -128,7 +128,7 @@ const handler = function (req, res) {
               'Access-Control-Allow-Credentials': true,
             },
             body: JSON.stringify({
-              error: `Member limit reached. Your plan allows ${membersAllowed} member${membersAllowed === 1 ? '' : 's'}.`
+              error: 'Member limit reached. All member seats on your plan are in use.'
             })
           }
           let error = new Error('Member limit reached')
@@ -227,7 +227,7 @@ const handler = function (req, res) {
           if (activeSubscription) {
             await Models.Subscription.findOneAndUpdate(
               { _id: activeSubscription._id },
-              { $inc: { membersAllowed: -1 } }
+              { $inc: { membersAllowed: -1 }, $addToSet: { seatHolders: `${workspaceId}:${email}` } }
             )
           }
 

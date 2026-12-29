@@ -22,6 +22,8 @@ const Subscription = new mongoose.Schema({
     // exportsAllowed: { type: Number, default: 0 },
     // instantUpdatesAllowed: { type: Number, default: 0 },
     membersAllowed: { type: Number, default: 1 },
+    // "<workspaceId>:<email>" for each seat taken from membersAllowed, so removal can give it back
+    seatHolders: [String],
     // Live avatar minutes per workspace per calendar month (UTC), on LiveDemo's keys. 0 = none.
     sessionAvatarTime: { type: Number, default: 0 },
     // Live avatar sessions at once per workspace, on LiveDemo's keys. 0 = none.

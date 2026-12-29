@@ -1,7 +1,7 @@
 import helpers from '../helpers/livedemoHelpers.js'
 import ENV from '../envServer.js'
 import isAnalyticsExcludedIp from '../helpers/isAnalyticsExcludedIp.js'
-import ipRateLimit from '../helpers/agent/ipRateLimit.js'
+import ipRateLimit, { clientIp as trustedClientIp } from '../helpers/agent/ipRateLimit.js'
 import { sendJson, sendError, httpError } from '../helpers/agent/http.js'
 import ResponseCodes from '../constants/ResponseCodes.js'
 import normalizeShowcase, { videoEmbed } from '../helpers/showcase/normalizeShowcase.js'
@@ -136,7 +136,7 @@ const createSession = wrap(async (req, res) => {
     if (!showcase.isPublished) return sendJson(res, { sessionId: null })
 
     const body = helpers.validateBody(req.body || {}, postShowcaseSessionValidator).value
-    const clientIp = String(req.headers['x-forwarded-for'] || (ENV.ENV === 'dev' ? '69.200.224.152' : '')).split(',')[0].trim()
+    const clientIp = req.headers['x-forwarded-for'] ? trustedClientIp(req) : (ENV.ENV === 'dev' ? '69.200.224.152' : '')
     if (await isAnalyticsExcludedIp(clientIp, Models, showcase.workspaceId)) return sendJson(res, { sessionId: null })
 
     const ipData = clientIp ? await helpers.getClientIpData(clientIp).catch(() => null) : null

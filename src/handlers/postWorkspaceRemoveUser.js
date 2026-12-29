@@ -66,8 +66,11 @@ const handler = function (req, res) {
       return Models.Workspace.findOne({ _id: workspaceId })
         .populate('users')
         .lean()
-        .then((workspaceDoc) => {
+        .then(async (workspaceDoc) => {
+          // Someone invited before signing up is linked through user.workspaces only, not
+          // workspace.users, so look the account up by email too or they keep access
           let foundUser = workspaceDoc.users.find(user => user.email === email)
+            || await Models.User.findOne({ email }, { _id: 1 }).lean()
 
           if (foundUser && String(foundUser._id) === String(workspaceDoc.adminUser)) {
 
@@ -111,6 +114,14 @@ const handler = function (req, res) {
               }
             })
         })
+    })
+    .then(async (workspaceDoc) => {
+      if (workspaceDoc) {
+        const seat = `${workspaceId}:${requestBody.email}`
+        // Matches only if this seat was charged, so removal can never add seats
+        await Models.Subscription.updateOne({ seatHolders: seat }, { $pull: { seatHolders: seat }, $inc: { membersAllowed: 1 } })
+      }
+      return workspaceDoc
     })
     .then((workspaceDoc) => {
       if (!workspaceDoc) {

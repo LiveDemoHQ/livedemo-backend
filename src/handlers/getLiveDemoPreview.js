@@ -7,6 +7,7 @@ import he from 'he'
 import { getChecklistContext, configJson } from '../helpers/checklist/checklist.js'
 
 import logger from '../helpers/logger.js'
+import playerBundleUrl from '../helpers/playerBundle.js'
 
 const handler = function (req, res) {
   let { Models, conn } = req.mongo
@@ -219,28 +220,7 @@ const handler = function (req, res) {
 
         '</script>\n'
 
-      await new Promise(async (resolve, reject) => {
-
-        if (ENV.ENV === 'dev') {
-
-          htmlString += '\n<script src="http://localhost.mine:8080/injectScript.bundle.js" type="text/javascript"></script>\n'
-          resolve()
-        } else {
-
-          htmlString += '\n<script src="https://livedemo-cdn.s3.us-east-1.amazonaws.com/static/injectScript.bundle.js" type="text/javascript"></script>\n'
-          resolve()
-
-          // await fsp.readFile('./src/injectScript/injectScript.bundle.js', { encoding: 'utf-8' })
-          //   .then((injectScriptString) => {
-          //
-          //
-          //     htmlString += `<script>\n ${injectScriptString} \n</script>`
-          //     resolve()
-          //   })
-        }
-
-
-      })
+      htmlString += `\n<script src="${playerBundleUrl('injectScript.bundle.js', 8080)}" type="text/javascript"></script>\n`
 
 
       htmlString += '    <meta name="viewport" content="width=device-width,initial-scale=1">\n' +

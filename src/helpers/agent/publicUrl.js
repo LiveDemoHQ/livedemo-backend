@@ -69,6 +69,13 @@ function isPrivateIp(ip) {
         || v6.startsWith('fe8') || v6.startsWith('fe9') || v6.startsWith('fea') || v6.startsWith('feb')
 }
 
+// QA stack only (webhook sink, fixture site): exact host names from QA_PRIVATE_HOST_ALLOWLIST.
+// Ignored unless ENV is dev or qa, so prod, staging and a missing ENV stay closed.
+function isQaHost(host) {
+    if (!['dev', 'qa'].includes(process.env.ENV)) return false
+    return String(process.env.QA_PRIVATE_HOST_ALLOWLIST || '').split(',').map(h => h.trim()).filter(Boolean).includes(host)
+}
+
 // Returns the parsed URL or throws. httpsOnly for webhooks.
 // ponytail: resolve-then-fetch leaves a DNS-rebinding window; pin the resolved IP
 // in a custom agent `lookup` if this ever guards something more sensitive.
@@ -79,11 +86,13 @@ export async function assertPublicUrl(raw, { httpsOnly = false } = {}) {
     } catch {
         throw new Error('Not a valid URL')
     }
-    const protocols = httpsOnly ? ['https:'] : ['http:', 'https:']
+    const host = url.hostname.replace(/^\[|\]$/g, '')
+    const qaHost = isQaHost(host)
+    const protocols = httpsOnly && !qaHost ? ['https:'] : ['http:', 'https:']
     if (!protocols.includes(url.protocol)) throw new Error(httpsOnly ? 'URL must use https' : 'URL must use http or https')
     if (url.username || url.password) throw new Error('URL must not contain credentials')
+    if (qaHost) return url
 
-    const host = url.hostname.replace(/^\[|\]$/g, '')
     const addresses = net.isIP(host) ? [host] : (await dns.lookup(host, { all: true })).map(a => a.address)
     if (!addresses.length || addresses.some(isPrivateIp)) throw new Error('URL must point to a public host')
     return url

@@ -3,6 +3,7 @@ import he from 'he'
 import ResponseCodes from '../constants/ResponseCodes.js'
 import { CORS_HEADERS } from '../helpers/agent/http.js'
 import { isObjectId } from '../helpers/sandbox/sandbox.js'
+import playerBundleUrl from '../helpers/playerBundle.js'
 
 // Player HTML for mode: 'sandbox' stories. getStoryPreview delegates here, so the
 // public URL, embed snippets and Showcase items stay the same as for StoryDemos.
@@ -56,9 +57,7 @@ export default async function getSandboxPreview(req, res, storyId) {
     const first = story.screens.find(s => !s.sandboxHidden) || {}
     const image = he.encode(story.thumbnailImageUrl || first.imageUrl || '')
     const font = story.custom && story.custom.theme && /^[A-Za-z0-9 ]{1,50}$/.test(story.custom.theme.fontFamily || '') ? story.custom.theme.fontFamily : ''
-    const bundle = ENV.ENV === 'dev'
-        ? 'http://localhost.mine:8080/injectScript.bundle.js'
-        : 'https://livedemo-cdn.s3.us-east-1.amazonaws.com/static/injectScript.bundle.js'
+    const bundle = playerBundleUrl('injectScript.bundle.js', 8080)
 
     const html = '<!doctype html><html><head>' +
         '<meta charset="utf-8"/>' +

@@ -12,6 +12,7 @@ import { assertNotSsoEnforced } from '../helpers/sso.js'
 import mongoose from 'mongoose'
 import { emailDomainHasNoMail, signupRateLimited } from '../helpers/disposableEmail.js'
 import logger from '../helpers/logger.js'
+import { clientIp as trustedClientIp } from '../helpers/agent/ipRateLimit.js'
 
 const { ObjectId } = mongoose.Types
 
@@ -60,7 +61,7 @@ const handler = function (req, res) {
       }
     })
     .then(async () => {
-      const clientIp = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()
+      const clientIp = trustedClientIp(req)
       const fail = (statusCode, body, eventName) => {
         logger.info(`postUsers blocked signup - ${eventName}`, { eventName })
         const error = new Error('Signup blocked')

@@ -5,7 +5,7 @@ import helpers from '../helpers/livedemoHelpers.js'
 import ENV from '../envServer.js'
 import ResponseCodes from '../constants/ResponseCodes.js'
 import isAnalyticsExcludedIp from '../helpers/isAnalyticsExcludedIp.js'
-import ipRateLimit from '../helpers/agent/ipRateLimit.js'
+import ipRateLimit, { clientIp as trustedClientIp } from '../helpers/agent/ipRateLimit.js'
 import { sendJson, sendError, httpError } from '../helpers/agent/http.js'
 import postCustomChecklistValidator from '../helpers/validators/stories/custom/postCustomChecklistValidator.js'
 import { normalizeChecklist, visibleItems, applyProgressEvents, isToken } from '../helpers/checklist/checklist.js'
@@ -89,7 +89,7 @@ const start = wrap(async (req, res) => {
     if (!host.isPublished) return sendJson(res, { token: null })
 
     const body = req.body || {}
-    const clientIp = String(req.headers['x-forwarded-for'] || (ENV.ENV === 'dev' ? '69.200.224.152' : '')).split(',')[0].trim()
+    const clientIp = req.headers['x-forwarded-for'] ? trustedClientIp(req) : (ENV.ENV === 'dev' ? '69.200.224.152' : '')
     if (await isAnalyticsExcludedIp(clientIp, Models, host.workspaceId)) return sendJson(res, { token: null })
 
     const version = host.custom.checklist.version || 1

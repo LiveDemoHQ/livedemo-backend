@@ -9,6 +9,7 @@ import { emitDemoEvent } from '../helpers/workspaceEvents.js'
 import { enrichNewSession } from '../helpers/analytics/visits.js'
 
 import logger from '../helpers/logger.js'
+import { clientIp as trustedClientIp } from '../helpers/agent/ipRateLimit.js'
 
 function enqueueDemoVisitEvent(storyId, sessionId) {
   const client = monq(ENV.DB_URI || 'mongodb://localhost:27017/livedemo_app')
@@ -39,9 +40,7 @@ const handler = function (req, res) {
   let authUserDoc = null
   let isExcluded = false
 
-  let clientIp = req.headers['x-forwarded-for'] ? req.headers['x-forwarded-for'] : (ENV.ENV === 'dev' ? '69.200.224.152' : '')
-  // Make sure to get the Client IP, because there could be multiple IPs in the x-forwarded-for header
-  clientIp = clientIp.split(',')[0]
+  let clientIp = req.headers['x-forwarded-for'] ? trustedClientIp(req) : (ENV.ENV === 'dev' ? '69.200.224.152' : '')
 
   return Promise.resolve()
     // .then(async () => {

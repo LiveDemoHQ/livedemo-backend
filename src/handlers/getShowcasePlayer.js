@@ -4,6 +4,7 @@ import { sendError } from '../helpers/agent/http.js'
 import { allowedOrigin, frameAncestors, resolveShowBranding } from '../helpers/agent/embed.js'
 import { VIDEO_FRAME_SRC } from '../helpers/showcase/normalizeShowcase.js'
 import { loadPublicShowcase, resolveItems, publicShowcase } from '../helpers/showcase/showcase.js'
+import playerBundleUrl from '../helpers/playerBundle.js'
 
 const strip = value => String(value || '').replace(/[<>&"]/g, '')
 
@@ -45,9 +46,7 @@ const handler = async function (req, res) {
             STORIES_API: ENV.STORIES_API
         }
 
-        const bundleSrc = ENV.ENV === 'dev'
-            ? 'http://localhost.mine:8083/showcaseInjectScript.bundle.js'
-            : 'https://livedemo-cdn.s3.us-east-1.amazonaws.com/static/showcaseInjectScript.bundle.js'
+        const bundleSrc = playerBundleUrl('showcaseInjectScript.bundle.js', 8083)
 
         const seo = showcase.seo || {}
         const header = showcase.header || {}

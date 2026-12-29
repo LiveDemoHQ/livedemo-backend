@@ -2,6 +2,7 @@ import ResponseCodes from '../constants/ResponseCodes.js'
 import LambdaRateLimiter from 'lambda-rate-limiter'
 
 import logger from '../helpers/logger.js'
+import { clientIp as trustedClientIp } from '../helpers/agent/ipRateLimit.js'
 
 const CORS_HEADERS = {
     'Access-Control-Max-Age': 600,
@@ -25,10 +26,7 @@ const handler = async function (req, res) {
     const { Models } = req.mongo
 
     // Resolve client IP (support proxies)
-    const clientIp =
-        (req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
-        req.socket?.remoteAddress ||
-        'unknown'
+    const clientIp = trustedClientIp(req)
 
     return Promise.resolve()
         .then(() => {

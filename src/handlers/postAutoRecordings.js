@@ -9,6 +9,7 @@ import AutoRecordingStatuses from "../constants/AutoRecordingStatuses.js";
 import AutoRecordingTypes from "../constants/AutoRecordingTypes.js";
 
 import logger from '../helpers/logger.js'
+import { clientIp as trustedClientIp } from '../helpers/agent/ipRateLimit.js'
 
 const handler = function (req, res) {
     let {Models, conn} = req.mongo
@@ -17,9 +18,7 @@ const handler = function (req, res) {
     let requestBody = null
     let authUserDoc = null
 
-    let clientIp = req.headers['x-forwarded-for'] ? req.headers['x-forwarded-for'] : (ENV.ENV === 'dev' ? '69.200.224.152' : '')
-    // Make sure to get the Client IP, because there could be multiple IPs in the x-forwarded-for header
-    clientIp = clientIp.split(',')[0]
+    let clientIp = req.headers['x-forwarded-for'] ? trustedClientIp(req) : (ENV.ENV === 'dev' ? '69.200.224.152' : '')
 
     return Promise.resolve()
         .then(async () => {

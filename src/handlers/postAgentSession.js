@@ -13,6 +13,7 @@ import isAnalyticsExcludedIp from '../helpers/isAnalyticsExcludedIp.js'
 
 import logger from '../helpers/logger.js'
 import postAgentSessionValidator from '../helpers/validators/agents/postAgentSessionValidator.js'
+import { clientIp as trustedClientIp } from '../helpers/agent/ipRateLimit.js'
 
 const CHANNELS = ['link', 'oembed', 'embed']
 const TRIGGERS = ['bubble', 'pill', 'pill_mic', 'preview', 'chip', 'button', 'api', 'smartbar', 'auto']
@@ -58,8 +59,7 @@ const handler = async function (req, res) {
   const agentId = req.params.agentId
   let body = req.body || {}
 
-  let clientIp = req.headers['x-forwarded-for'] ? req.headers['x-forwarded-for'] : (ENV.ENV === 'dev' ? '69.200.224.152' : '')
-  clientIp = clientIp.split(',')[0]
+  let clientIp = req.headers['x-forwarded-for'] ? trustedClientIp(req) : (ENV.ENV === 'dev' ? '69.200.224.152' : '')
 
   try {
     body = helpers.validateBody(body, postAgentSessionValidator).value

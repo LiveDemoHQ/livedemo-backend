@@ -9,6 +9,7 @@ import getAgentPlayerHandler from './getAgentPlayer.js'
 import getSandboxPreview from './getSandboxPreview.js'
 import { getChecklistContext, configJson } from '../helpers/checklist/checklist.js'
 import logger from '../helpers/logger.js'
+import playerBundleUrl from '../helpers/playerBundle.js'
 
 const sanitize = sanitezeLib.sanitizeUrl
 
@@ -357,21 +358,7 @@ const handler = function (req, res) {
                 '</script>\n'
 
 
-            if (ENV.ENV === 'dev') {
-
-                htmlString += '\n<script src="http://localhost.mine:8080/injectScript.bundle.js" type="text/javascript" async></script>\n'
-            } else {
-
-                htmlString += '\n<script src="https://livedemo-cdn.s3.us-east-1.amazonaws.com/static/injectScript.bundle.js" type="text/javascript" async></script>\n'
-
-                // await fsp.readFile('./src/injectScript/injectScript.bundle.js', { encoding: 'utf-8' })
-                //   .then((injectScriptString) => {
-                //
-                //
-                //     htmlString += `<script>\n ${injectScriptString} \n</script>`
-                //     resolve()
-                //   })
-            }
+            htmlString += `\n<script src="${playerBundleUrl('injectScript.bundle.js', 8080)}" type="text/javascript" async></script>\n`
 
             if (!isSessionRecordingDisabled) {
                 htmlString += '\n<link\n' +
