@@ -385,7 +385,7 @@ const sessionsCsv = wrap(async (req, res) => {
     const { Models } = req.mongo
     const range = rangeFor(req.query.viewType)
     const sessions = await Models.Session.find(demoSessionsMatch(req.params.workspaceId, range, req.query))
-        .select('storyId startTimestamp duration stepsCount maxStepIndex dropOffStep didComplete eventsClickCount ctaClicks engagementScore visitNumber channel utm referrer pageUrl linkName account leadId clientIpData.country clientIpData.city')
+        .select('storyId startTimestamp duration stepsCount maxStepIndex dropOffStep didComplete eventsClickCount ctaClicks engagementScore visitNumber channel utm referrer pageUrl linkName linkVariables account leadId clientIpData.country clientIpData.city')
         .sort({ startTimestamp: -1 })
         .limit(MAX_CSV_ROWS)
         .populate('storyId', 'name')
@@ -415,6 +415,7 @@ const sessionsCsv = wrap(async (req, res) => {
         { label: 'Referrer', value: s => s.referrer || '' },
         { label: 'Page URL', value: s => s.pageUrl || '' },
         { label: 'Personalized link', value: s => s.linkName || '' },
+        { label: 'Link variables', value: s => (s.linkVariables || []).map(v => `${v.name}=${v.value}`).join('; ') },
         { label: 'Account domain', value: s => (s.account && s.account.domain) || '' },
         { label: 'Account', value: s => (s.account && s.account.name) || '' },
         { label: 'Lead email', value: s => (s.leadId && s.leadId.data && s.leadId.data.email) || '' },

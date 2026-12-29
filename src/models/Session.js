@@ -51,6 +51,7 @@ const Session = new mongoose.Schema({
     channel: { type: String }, // email | paid | social | search | campaign | link | referral | direct
     linkId: { type: String, default: undefined }, // personalized link (models/Link.js), checked against the story
     linkName: { type: String },
+    linkVariables: { type: [{ _id: false, name: String, value: String }], default: undefined },
     // Same visitor across visits, without a cookie: sha256(workspace, IP, user agent). visitNumber > 1 = return visit
     visitorKey: { type: String },
     visitNumber: { type: Number, default: 1 },

@@ -34,7 +34,7 @@ export async function enrichNewSession(Models, sessionObj, { body = {}, workspac
         const workspace = await Models.Workspace.findById(workspaceId).select('customDomain.hostname').lean()
         let link = null
         if (typeof body.linkId === 'string' && LINK_ID_RE.test(body.linkId)) {
-            link = await Models.Link.findOne({ _id: body.linkId, storyId, workspaceId }).select('_id name').lean()
+            link = await Models.Link.findOne({ _id: body.linkId, storyId, workspaceId }).select('_id name variables').lean()
         }
         const attribution = normalizeAttribution({
             utm: body.utm,
@@ -54,6 +54,10 @@ export async function enrichNewSession(Models, sessionObj, { body = {}, workspac
         if (link) {
             sessionObj.linkId = String(link._id)
             sessionObj.linkName = String(link.name || '').slice(0, 120)
+            const variables = (link.variables || []).filter(v => v && v.name).slice(0, 30)
+            if (variables.length) {
+                sessionObj.linkVariables = variables.map(v => ({ name: String(v.name).slice(0, 80), value: String(v.value || '').slice(0, 300) }))
+            }
         }
 
         const ipAccount = accountFromIp(sessionObj.clientIpData && sessionObj.clientIpData.connection)
