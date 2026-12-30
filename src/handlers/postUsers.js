@@ -5,6 +5,7 @@ import authUtils from '../helpers/authUtils.js'
 import { sendEmail } from '../helpers/emails/emailsSender.js'
 import Templates from '../helpers/emails/templates/index.js'
 import claimBrowserSessionForUser from '../helpers/claimBrowserSessionForUser.js'
+import joinInvitedWorkspaces from '../helpers/joinInvitedWorkspaces.js'
 import {
   getPostAuthRedirectPath,
 } from '../helpers/emailHelpers.js'
@@ -173,28 +174,9 @@ const handler = function (req, res) {
 
       return updatedUser
     })
-    .then((userData) => {
-      // Check for workspaces with invited emails
-      return Models.Workspace.find({}, { _id: 1, invitedEmails: 1 }).lean()
-        .then((allWorkspaces) => {
-          let userWorkspaces = []
-          for (let i = 0; i < allWorkspaces.length; i++) {
-            let currentWorkspace = allWorkspaces[i]
-            if (currentWorkspace.invitedEmails && currentWorkspace.invitedEmails.includes(userData.email)) {
-              userWorkspaces.push(currentWorkspace._id)
-            }
-          }
-
-          if (userWorkspaces.length > 0) {
-            return Models.User.findOneAndUpdate(
-              { _id: userData._id },
-              { $push: { workspaces: { $each: userWorkspaces } } },
-              { new: true }
-            )
-          } else {
-            return userData
-          }
-        })
+    .then(async (userData) => {
+      const joined = await joinInvitedWorkspaces(Models, userData)
+      return joined.length ? Models.User.findOne({ _id: userData._id }) : userData
     })
     // .then((newUserData) => {
     //   // Send welcome email (if template exists)

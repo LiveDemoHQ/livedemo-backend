@@ -94,4 +94,24 @@ const reply = calls => ({ functionCalls: calls, candidates: [{ content: { role: 
   assert.strictEqual(storyQueried, false)
 }
 
+// --- two facts in one reply: saved one after the other, a failed save doesn't block the next ---
+{
+  let fields = {}
+  const recordField = async (key, value) => {
+    const seen = { ...fields }
+    await new Promise(resolve => setTimeout(resolve, 5))
+    if (key === 'broken') throw new Error('db down')
+    fields = { ...seen, [key]: value }
+    return { saved: key }
+  }
+  const exec = makeToolExecutors({}, { agent: {}, allowedDemos: [], seenChunkIds: new Set(), demoHits: [], recordField })
+  const call = (key, value) => ({ name: 'record_field', args: { key, value } })
+  await runToolLoop({
+    prompt: 'p',
+    generateStep: async () => ({ functionCalls: [call('role', 'Head of Sales'), call('broken', 'x'), call('size', '200'), { name: 'respond', args: { answer: 'ok' } }] }),
+    exec,
+  })
+  assert.deepStrictEqual(fields, { role: 'Head of Sales', size: '200' })
+}
+
 logger.info('agentLoop.check OK', { eventName: 'AGENTLOOP_CHECK_OK' })

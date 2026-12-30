@@ -99,10 +99,15 @@ export const RECORD_FIELD_DECLARATION = {
 // Scope (workspaceId/agentId) comes from the closure, never from tool args.
 // Demo-step hits are pushed into `demoHits` so resolveDemoAction can use them.
 export function makeToolExecutors(Models, { agent, allowedDemos, seenChunkIds, demoHits, retrieve, recordField }) {
+  // Each save rewrites the session's whole `fields` object, so facts from one reply are saved one after the other
+  let lastSave = Promise.resolve()
+
   return {
     async record_field({ key, value }) {
       if (!recordField) return { error: 'qualification is off' }
-      return recordField(String(key || '').slice(0, 40), String(value == null ? '' : value).slice(0, 300))
+      const save = lastSave.then(() => recordField(String(key || '').slice(0, 40), String(value == null ? '' : value).slice(0, 300)))
+      lastSave = save.catch(() => null)
+      return save
     },
 
     async search_knowledge({ query, kind }) {

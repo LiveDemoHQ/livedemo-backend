@@ -1,5 +1,6 @@
 import ResponseCodes from '../constants/ResponseCodes.js'
 import findPreviewStory from '../helpers/findPreviewStory.js'
+import helpers from '../helpers/livedemoHelpers.js'
 
 import logger from '../helpers/logger.js'
 
@@ -10,10 +11,21 @@ const CORS_HEADERS = {
     'Access-Control-Allow-Credentials': true,
 }
 
+// A browser asks with its session id. An API client (MCP) has none and asks with its token instead: that finds the
+// jobs it started itself, which are saved with browserSessionId ''.
+async function jobFilter(req, Models) {
+    const { urlDemoId } = req.params
+    const { browserSessionId } = req.query
+
+    if (browserSessionId !== undefined || !req.get('Authorization')) return { _id: urlDemoId, browserSessionId }
+
+    const { authUser } = await helpers.authReq(req, Models)
+    return { _id: urlDemoId, $or: [{ browserSessionId: null }, { userId: authUser._id }] }
+}
+
 const handler = function (req, res) {
     const { Models } = req.mongo
     const { urlDemoId } = req.params
-    const { browserSessionId } = req.query
 
     if (!urlDemoId) {
         res.set(CORS_HEADERS)
@@ -24,8 +36,8 @@ const handler = function (req, res) {
     const POLL_INTERVAL_MS = 1000
     const TIMEOUT_MS = 30000
 
-    const pollUntilCompleted = (startTime) => {
-        return Models.UrlDemo.findOne({ _id: urlDemoId, browserSessionId }).lean().then((urlDemo) => {
+    const pollUntilCompleted = (filter, startTime) => {
+        return Models.UrlDemo.findOne(filter).lean().then((urlDemo) => {
             if (!urlDemo) {
                 res.set(CORS_HEADERS)
                 res.status(ResponseCodes['404_NOT_FOUND'])
@@ -40,14 +52,15 @@ const handler = function (req, res) {
 
             if (!isCompleted && !isFailed && !timedOut) {
                 return new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS))
-                    .then(() => pollUntilCompleted(startTime))
+                    .then(() => pollUntilCompleted(filter, startTime))
             }
 
             return urlDemo
         })
     }
 
-    return pollUntilCompleted(Date.now())
+    return jobFilter(req, Models)
+        .then((filter) => pollUntilCompleted(filter, Date.now()))
         .then((urlDemo) => {
             if (!urlDemo) return
 
@@ -76,6 +89,12 @@ const handler = function (req, res) {
             })
         })
         .catch((error) => {
+            if (error.resultResponse) {
+                res.set(CORS_HEADERS)
+                res.status(error.resultResponse.statusCode)
+                return res.send(error.resultResponse.body || '')
+            }
+
             logger.error('[getUrlDemos]', { eventName: 'GET_URL_DEMOS_FAILED', err: error })
             res.set(CORS_HEADERS)
             res.status(ResponseCodes['500_INTERNAL_SERVER_ERROR'])

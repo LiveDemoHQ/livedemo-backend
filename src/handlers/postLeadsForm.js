@@ -135,7 +135,9 @@ const handler = function (req, res) {
 
   let formId = req.params.formId
   let captchaToken = req.body && req.body.captchaToken
-  let livedemoSessionId = req.headers ? req.headers.livedemosessionid : ''
+  // Without a visit (internal preview, blocked or still starting) the player sends an empty id: keep the lead anyway
+  const sessionHeader = String((req.headers && req.headers.livedemosessionid) || '')
+  let livedemoSessionId = /^[a-f0-9]{24}$/i.test(sessionHeader) ? sessionHeader : undefined
 
   return Models.Form.findOne({ _id: formId }).lean()
     .then((formDoc) => {

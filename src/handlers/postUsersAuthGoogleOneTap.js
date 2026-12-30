@@ -7,6 +7,7 @@ import Templates from '../helpers/emails/templates/index.js'
 import { assertNotSsoEnforced } from '../helpers/sso.js'
 import { assertNotBlocked, blockedBody } from '../helpers/userBlock.js'
 import claimBrowserSessionForUser from '../helpers/claimBrowserSessionForUser.js'
+import joinInvitedWorkspaces from '../helpers/joinInvitedWorkspaces.js'
 import { getPostAuthRedirectPath } from '../helpers/emailHelpers.js'
 import mongoose from 'mongoose'
 import logger from '../helpers/logger.js'
@@ -180,40 +181,8 @@ const handler = function (req, res) {
       }
     }
 
-    // Merge workspaces from invites
-    const allWorkspaces = await Models.Workspace.find({}, { _id: 1, invitedEmails: 1 }).lean()
-    let userWorkspaces = []
-
-    for (let i = 0; i < allWorkspaces.length; i++) {
-      const currentWorkspace = allWorkspaces[i]
-      if (currentWorkspace.invitedEmails && currentWorkspace.invitedEmails.includes(userObj.email)) {
-        userWorkspaces.push(currentWorkspace._id)
-      }
-    }
-
-    if (userObj.workspaces && userObj.workspaces.length !== 0) {
-      for (let i = 0; i < userObj.workspaces.length; i++) {
-        const wrkspaceId = userObj.workspaces[i]
-        if (wrkspaceId) {
-          const workspaceIdStr = wrkspaceId.toString()
-          if (!userWorkspaces.some(w => w.toString() === workspaceIdStr)) {
-            userWorkspaces.push(wrkspaceId)
-          }
-        }
-      }
-    }
-
-    const existingWorkspaceIds = userObj.workspaces ? userObj.workspaces.map(w => w.toString()) : []
-    const newWorkspaceIds = userWorkspaces.filter(w => !existingWorkspaceIds.includes(w.toString()))
-
-    let userDoc = userObj
-    if (newWorkspaceIds.length > 0) {
-      userDoc = await Models.User.findOneAndUpdate(
-        { _id: userObj._id },
-        { $push: { workspaces: { $each: newWorkspaceIds } } },
-        { new: true }
-      ).lean()
-    }
+    const joined = await joinInvitedWorkspaces(Models, userObj)
+    const userDoc = joined.length ? await Models.User.findOne({ _id: userObj._id }).lean() : userObj
 
     await claimBrowserSessionForUser(req.body.browserSessionId, userDoc, Models)
 
