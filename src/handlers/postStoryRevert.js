@@ -1,5 +1,6 @@
 import helpers from '../helpers/livedemoHelpers.js'
 import ResponseCodes from '../constants/ResponseCodes.js'
+import { loadStoryInWorkspace } from '../helpers/tenancy.js'
 import { httpError } from '../helpers/rrwebScreenGuards.js'
 import { undoOnce, historyCounts } from '../helpers/storyRevisions.js'
 
@@ -25,6 +26,8 @@ const handler = function (req, res) {
       helpers.validateUserHasAccessToWorkspace(authUserDoc, workspaceId)
     })
     .then(async () => {
+      await loadStoryInWorkspace(Models, workspaceId, storyId, '_id')
+
       const target = await Models.StoryRevision
         .findOne({ _id: revisionId, storyId, kind: 'undo' })
         .select('_id')

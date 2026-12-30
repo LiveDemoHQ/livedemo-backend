@@ -272,9 +272,8 @@ const ELEVENLABS_TTS_MODEL = 'eleven_flash_v2_5'
 
 function query3_5(message) {
     return openai.chat.completions.create({
-        model: "gpt-3.5-turbo-16k",
+        model: "gpt-5.6-terra",
         messages: [{"role": "system", "content": message}],
-        temperature: 0.5,
     })
         .then(response => {
             logger.error(response.choices[0].message.content, { eventName: 'AI_HELPERS_FAILED' })

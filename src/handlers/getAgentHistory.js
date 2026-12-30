@@ -1,4 +1,5 @@
 import helpers from '../helpers/livedemoHelpers.js'
+import loadAgentInWorkspace from '../helpers/agent/loadAgentInWorkspace.js'
 import { historyCounts } from '../helpers/agentRevisions.js'
 import { sendJson, sendError } from '../helpers/agent/http.js'
 
@@ -11,6 +12,7 @@ const handler = async function (req, res) {
   try {
     const { authUser } = await helpers.authReq(req, Models)
     helpers.validateUserHasAccessToWorkspace(authUser, workspaceId)
+    await loadAgentInWorkspace(Models, workspaceId, agentId)
 
     const limit = req.query.limit !== undefined ? Number(req.query.limit) : 100
 

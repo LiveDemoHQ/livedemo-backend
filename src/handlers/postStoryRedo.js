@@ -1,5 +1,6 @@
 import helpers from '../helpers/livedemoHelpers.js'
 import ResponseCodes from '../constants/ResponseCodes.js'
+import { loadStoryInWorkspace } from '../helpers/tenancy.js'
 import { redoOnce, historyCounts } from '../helpers/storyRevisions.js'
 
 import logger from '../helpers/logger.js'
@@ -20,6 +21,8 @@ const handler = function (req, res) {
       helpers.validateUserHasAccessToWorkspace(authUserDoc, workspaceId)
     })
     .then(async () => {
+      await loadStoryInWorkspace(Models, workspaceId, storyId, '_id')
+
       const rev = await redoOnce(Models, { storyId, workspaceId })
       const counts = await historyCounts(Models, storyId)
 

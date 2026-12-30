@@ -1,4 +1,5 @@
 import helpers from '../helpers/livedemoHelpers.js'
+import loadAgentInWorkspace from '../helpers/agent/loadAgentInWorkspace.js'
 import { undoOnce, historyCounts } from '../helpers/agentRevisions.js'
 import enqueueIndexAgentKnowledge from '../helpers/agent/enqueueIndexJob.js'
 import { sendJson, sendError } from '../helpers/agent/http.js'
@@ -13,6 +14,7 @@ const handler = async function (req, res) {
   try {
     const { authUser } = await helpers.authReq(req, Models)
     helpers.validateUserHasAccessToWorkspace(authUser, workspaceId)
+    await loadAgentInWorkspace(Models, workspaceId, agentId)
 
     const rev = await undoOnce(Models, { agentId, workspaceId })
     const counts = await historyCounts(Models, agentId)

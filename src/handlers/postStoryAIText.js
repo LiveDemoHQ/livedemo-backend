@@ -73,7 +73,8 @@ const handler = function (req, res) {
             let prompt = `Given the following steps:
 ${stepsText}
 
-Rephrase them to be numbered, consequential and coherent like a  guide `
+Rephrase them to be numbered, consequential and coherent like a  guide.
+Answer in plain text without Markdown, one numbered line per step.`
 
             return aiHelpers.query3_5(prompt)
                 .then((answerText) => {
@@ -81,13 +82,14 @@ Rephrase them to be numbered, consequential and coherent like a  guide `
                     let answerLinesNumbered = []
 
                     for (let i = 0; i < answerLines.length; i++) {
-                        if (answerLines[i].match(/^\d\./)) {
+                        if (answerLines[i].match(/^\d+\./)) {
                             answerLinesNumbered.push(answerLines[i])
                         }
                     }
 
                     for (let i = 0; i < answerLinesNumbered.length; i++) {
-                        let answerText = answerLinesNumbered[i].slice(3)
+                        // The text goes into the step as is: no number, no Markdown bold, no spaces around it
+                        let answerText = answerLinesNumbered[i].replace(/^\d+\./, '').replace(/\*\*/g, '').trim()
                         if (answerText[answerText.length - 1] === '.') {
                             answerText = answerText.slice(0, answerText.length - 1)
                         }
